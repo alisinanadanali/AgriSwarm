@@ -1,0 +1,35 @@
+# AgriSwarm
+
+**Adaptive Crop Health Monitoring with General-Sum Multi-Agent PPO** — araştırma prototipi.
+
+İki multispektral drone'un, belirsizlik altında bitki sağlığı haritalaması, görev paylaşımı ve
+adaptif tarama kararlarını öğrenmesini general-sum stokastik oyun olarak modelleyen bir MARL
+(CTDE, MAPPO varyantı) projesi.
+
+> **Durum:** T00 — proje iskeleti ve ortam. Henüz ortam, politika veya eğitim kodu yoktur;
+> herhangi bir sonuç iddiası bulunmaz. Ortam ve sensörler sentetiktir.
+
+Plan ve çalışma protokolü: [`AgriSwarm_PROJECT_ROADMAP.md`](AgriSwarm_PROJECT_ROADMAP.md) ·
+Kararlar: [`docs/DECISIONS.md`](docs/DECISIONS.md) · İlerleme: [`docs/PROGRESS.md`](docs/PROGRESS.md)
+
+## Kurulum (Windows, Python 3.12, CPU)
+
+```powershell
+# uv ile (önerilen)
+uv venv .venv --python 3.12
+uv pip install --python .venv\Scripts\python.exe -e ".[dev]"
+
+# veya standart venv + pip
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
+
+Doğrulanmış tam sürümler `requirements-lock.txt` içindedir.
+
+## Testler
+
+```powershell
+.venv\Scripts\python.exe -m pytest
+```
+
+Diğer komutlar (`evaluate`, `train`, `visualization`) ilgili görevlerde uygulanıp doğrulandıkça buraya eklenecek.
