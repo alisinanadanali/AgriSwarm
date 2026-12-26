@@ -1,0 +1,16 @@
+# Debug: birim testleri, elle doğrulama ve smoke run için küçük ayar.
+# Bilimsel sonuç üretmek için kullanılmaz. Uzunluklar hücre birimindedir.
+field:
+  width: 16            # hücre (x)
+  height: 12           # hücre (y)
+  cell_size_m: 10.0    # yalnızca raporlama / birim çevirisi
+  n_clusters: [2, 2]   # [min, max], tamsayı, uçlar dahil
+  peak_severity: [0.4, 1.0]
+  sigma_cells: [1.0, 2.0]       # geometrik ortalama yarıçap
+  aspect_ratio: [1.0, 3.0]      # elips büyük/küçük eksen oranı
+  warp_amplitude_cells: 2.0     # domain warping genliği
+  warp_scale_cells: 4.0         # warp gürültüsünün mekânsal ölçeği
+  texture_amplitude: 0.35       # yama içi çarpımsal doku (±)
+  texture_scale_cells: 2.0      # GEÇİCİ VARSAYIM: debug grid için küçültüldü
+  background_max: 0.10          # toprak kaynaklı arka plan üst sınırı
+  background_scale_cells: 8.0

@@ -1,0 +1,15 @@
+# Deney ayarı: 80 x 60 hücre x 10 m = 800 m x 600 m = 48 ha. Uzunluklar hücre birimindedir.
+field:
+  width: 80
+  height: 60
+  cell_size_m: 10.0
+  n_clusters: [6, 10]
+  peak_severity: [0.4, 1.0]
+  sigma_cells: [2.0, 6.0]
+  aspect_ratio: [1.0, 3.0]
+  warp_amplitude_cells: 6.0
+  warp_scale_cells: 12.0
+  texture_amplitude: 0.35
+  texture_scale_cells: 3.0
+  background_max: 0.10
+  background_scale_cells: 25.0
