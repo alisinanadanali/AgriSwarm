@@ -95,7 +95,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Bölge | Sabit dikey sahiplik; sınır geçişi serbest | Onaylı (D-006) | T01 |
 | Kamera | Survey geniş/kaba, Inspection dar/hassas; hücre başına ayrı ölçüm | Onaylı (D-008, D-009) | T02a |
 | Geçmiş | Ayrı senaryo katmanı; tarih `d`, uçuş içi adım `t` | Onaylı (D-011–D-013) | T02b |
-| Sürpriz ve mekânsal aktarım | Güncelleme öncesi işaretli `z`; değişimde sınırlı komşuluk | Öneri | T02c |
+| Sürpriz ve mekânsal aktarım | Güncelleme öncesi işaretli `z`; seyrek olay karışımı; değişimde sınırlı komşuluk | Onaylı (D-014–D-016) | T02c |
 | Uçuş | Ayrık hareket + ölçüm; eşzamanlı karar | Öneri | T03 |
 | Enerji / zaman | Zorunlu rota + dönüş + rezerv + serbest ek bütçe | Öneri | T03 |
 | Bilgi | Yerel belief, sınırlı ve gecikmeli olay mesajı | Öneri | T04 |
@@ -197,7 +197,9 @@ agriswarm/
 │   │   ├── field.py          # sentetik gizli sağlık haritası
 │   │   ├── scenario.py       # tarihler arası gizli durum ve geçmiş (T02b)
 │   │   ├── sensor.py         # ölçüm ve gözlem kaydı (T02a)
-│   │   ├── belief.py         # tahmin, yenilik, mekânsal aktarım (T02a–c)
+│   │   ├── belief.py         # bağımsız hücreli tahmin ve ölçüm kaydı (T02a)
+│   │   ├── forecast.py       # geçmişten başlangıç tahmini (T02b)
+│   │   ├── change.py         # sürpriz, olay karışımı, mekânsal aktarım (T02c)
 │   │   ├── drone.py          # hareket, zorunlu rota, ek bütçe
 │   │   ├── observation.py   # actor/critic bilgi ayrımı, mesajlar
 │   │   ├── reward.py         # karar riski, bileşenler ve teşvik
@@ -241,9 +243,9 @@ Bu başlangıç için önerilen modüler yapıdır. Her görevin gerektirdiği d
 - **İnceleme:** Örnek PNG/terminal çıktısı; ilk bitki sağlık haritasının mantığını anlat.
 - **Durum:** Onaylandı (D-004, D-006, D-007). Sonraki görevler bu üreticinin aynı seed çıktısını değiştirmez.
 
-#### [ ] T02 — Ölçüm, geçmiş beklentisi ve sürpriz (ana görev)
+#### [x] T02 — Ölçüm, geçmiş beklentisi ve sürpriz (ana görev)
 
-T02 üç alt göreve ayrılmıştır. Her biri ayrı sorulur, uygulanır, incelenir ve onaylanır; ana görev ancak üçü de onaylanınca tamamlanır. T02a ve T02b onaylandı; T02c'deki teknik tercihler **onay bekleyen önerilerdir**.
+T02 üç alt göreve ayrılmıştır. Her biri ayrı sorulur, uygulanır, incelenir ve onaylanır; ana görev ancak üçü de onaylanınca tamamlanır. Üçü de onaylandı.
 
 ##### [x] T02a — Bugünkü ölçüm ve temel belief
 - **Sor (en çok üç karar):**
@@ -265,7 +267,7 @@ T02 üç alt göreve ayrılmıştır. Her biri ayrı sorulur, uygulanır, incele
 - **İnceleme (somut çıktı):** Her senaryo türünden bir parselde tarih şeridi: gizli haritalar (debug), geçmiş ölçümler, `μ0`, `√P0` ve bugünkü gerçek değişim.
 - **Durum:** Onaylandı (D-011, D-012, D-013).
 
-##### [ ] T02c — Şaşırtıcı ölçüm ve henüz görülmeyen komşular
+##### [x] T02c — Şaşırtıcı ölçüm ve henüz görülmeyen komşular
 - **Sor (en çok üç karar):**
   1. *Sürpriz ölçüsü.* Öneri: güncellemeden **önce** hesaplanan işaretli standart yenilik. Karar hedefi kötüleşme (pozitif yön); mutlak sapma ayrı bir hedeftir. Alternatif: mutlak sapma.
   2. *Mekânsal model.* Öneri: değişim alanı `w` üzerinde, hücre başına en yakın sınırlı sayıda (ör. 16) ölçümle koşullayan **yaklaşık** yerel Gauss modeli; bağımsız hücre modeli kontrol. Alternatif: yalnız doğrudan komşulara açıkça yaklaşık ağırlıklı aktarım.
@@ -280,6 +282,8 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **Kod (en az):** Yenilik hesabı ve yerel aktarım ayrı fonksiyonlar. Komşu tahmini ve varyansı değişebilir; doğrudan ölçüm sayısı ve kapsama maskesi değişemez. 4.800 × 4.800 yoğun matrisin her adımda tersi alınmaz (yalnız saklanması bile float64 ile yaklaşık 184 MB'dir); küçük yerel sistemler çözülür.
 - **Doğrula:** Sıfır ilişkide T02a sonucu; gürültü arttıkça azalan etki; uzak veya ilgisiz sırada zayıf etki; geçmişi benzer iki noktanın ters yönlerde değişmesinde doğrudan ölçümlerin baskın kalması; gerçek değişim yokken sıradan sensör gürültüsünün yol açtığı yanlış çağrı oranının ölçülmesi; debug gridinde yerel modelin yoğun çözümle farkının raporlanması; A/B sınırının iki yanında aynı davranış.
 - **İnceleme (somut çıktı):** Tek örnekte sırayla: önceki tarihler, bugünkü ilk tahmin, ölçüm, `z`, yeni tahmin, belirsizlik ve doğrudan taranan alan. Kalıcı seviye, güne göre değişim, sonraki ölçümdeki sürpriz ve belirsizlik ayrı panellerde.
+- **Uygulanan ek (D-015):** `q·Δd` tek Gauss yerine iki bileşene bölünür (olağan + seyrek olay); ağırlıklı toplamı aynı kaldığından köşegen `P0` korunur. `ordinary_share = 1` ve sıfır ilişki uzunluğu T02a sonucunu geri verir.
+- **Durum:** Onaylandı (D-014, D-015, D-016).
 
 #### [ ] T03 — Drone hareketi, zorunlu rota ve ek bütçe
 - **Sor:** Üs konumları ve şerit yönü? Eylem/zaman modeli ve maliyetler (hareket, bekleme, mod değiştirme, inceleme)? Rezerv ve çakışma çözüm kuralı?
@@ -538,7 +542,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-İlk eksik görev **T02c**'dir. Kullanıcıya yalnızca §4'teki T02c kararlarını sor: sürpriz ölçüsü, mekânsal model, ilişki yapısı. Mekânsal model sorusunda D-013'teki `q` sorununu (ani değişimin küçümsenmesi) da ele al. Ardından **bekle**. T03 ve sonrasının kararları T02c onaylanmadan sorulmaz; tüm parametreleri tek turda toplama.
+T02c kararları D-014–D-016 ile kapandı. İlk eksik görev **T03**'tür; yalnız §4'teki T03 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 
@@ -597,7 +601,7 @@ Künyeler DOI kayıtlarından, içerik notları özetlerden alınmıştır; tam 
 | V2 | Survey 3 × 3 / σ 0,15; Inspection 1 × 1 / σ 0,05 | T02a — onaylandı (D-009) |
 | V3 | Geçmişsiz başlangıç öncülü ayrılmış seed kümesinden | T02a — onaylandı (D-010) |
 | V4 | 3 geçmiş uçuş, 7 gün aralık, rota kaynaklı eksikler, dört eşit katsayılı senaryo türü, `q` | T02b — onaylandı (D-011–D-013) |
-| V5 | Değişimde yerel Gauss modeli, ilişki uzunluğu, 16 ölçüm sınırı | T02c |
+| V5 | Değişimde yerel Gauss karışımı, ilişki uzunluğu, 16 ölçüm sınırı | T02c — onaylandı (D-014–D-016) |
 | V6 | Aynı rota noktasına dönüş koşulu, maliyetler, rezerv, çakışma kuralı | T03 |
 | V7 | Bir adım mesaj gecikmesi; uçuş içi ön değerlendirme mümkün | T04 |
 | V8 | `δ`, `C_FN`, `C_FP`, `α`, `β`, `λ` | T06 |

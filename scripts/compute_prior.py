@@ -1,8 +1,10 @@
-"""Nüfus öncülünü ve süreç gürültüsü q'yu ayrılmış parsellerden hesapla (T02a/T02b).
+"""Nüfus öncülünü, q'yu ve değişim karışımını ayrılmış parsellerden hesapla (T02a–T02c).
 
 Bu seed'ler yalnız burada kullanılır; eğitim, doğrulama ve testte kullanılmaz.
 Öncül: önceki uçuş tarihindeki (d-1) gizli stresin havuzlanmış ortalama ve varyansı.
 q: ardışık uçuşlar arası değişimin karesel ortalaması / gün.
+Karışım: aynı değişimlere uydurulan sıfır ortalamalı iki Gauss (olağan + seyrek olay);
+ağırlıklı varyansları yine q'ya eşittir.
 
 Kullanım:
     python scripts/compute_prior.py --config configs/experiment.yaml
@@ -19,24 +21,43 @@ from agriswarm.env.scenario import SPLITS, ScenarioConfig, generate_parcel
 N_PARCELS = 200
 
 
-def population_stats(raw: dict, n: int = N_PARCELS) -> tuple[float, float, float]:
-    """(prior_mean, prior_var, q)."""
+def fit_change_mixture(sq: np.ndarray, tol: float = 1e-6, max_iter: int = 500) -> tuple[float, float]:
+    """Karesel değişimlerden EM ile (event_prob, ordinary_share = v0 / ortalama)."""
+    total = sq.mean()
+    p, v0, v1 = 0.05, total / 10, total * 10
+    for _ in range(max_iter):
+        old = np.array([p, v0, v1])
+        ordinary = (1 - p) / np.sqrt(v0) * np.exp(-sq / (2 * v0))
+        event = p / np.sqrt(v1) * np.exp(-sq / (2 * v1))
+        g = event / (ordinary + event)
+        p, v0, v1 = g.mean(), ((1 - g) * sq).sum() / (1 - g).sum(), (g * sq).sum() / g.sum()
+        if np.max(np.abs(np.array([p, v0, v1]) / old - 1)) < tol:
+            return float(p), float(v0 / total)
+    raise RuntimeError("EM yakınsamadı")
+
+
+def population_stats(raw: dict, n: int = N_PARCELS) -> tuple[float, float, float, float, float]:
+    """(prior_mean, prior_var, q, event_prob, ordinary_share)."""
     fc, sc = FieldConfig.from_dict(raw["field"]), ScenarioConfig.from_dict(raw["scenario"])
     first = SPLITS["prior"][0]
     prev, sq = [], []
     for i in range(n):
         truth = generate_parcel(sc, fc, first + i).truth
         prev.append(truth[-2])
-        sq.append(np.mean(np.diff(truth, axis=0) ** 2))
-    return float(np.mean(prev)), float(np.var(prev)), float(np.mean(sq) / sc.interval_days)
+        sq.append(np.diff(truth, axis=0) ** 2)
+    sq = np.concatenate(sq).ravel()
+    return (float(np.mean(prev)), float(np.var(prev)), float(sq.mean() / sc.interval_days), *fit_change_mixture(sq))
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--config", required=True)
     args = p.parse_args()
-    mean, var, q = population_stats(load_config(args.config))
-    print(f"{args.config}: prior_mean={mean:.4f} prior_var={var:.4f} process_var_per_day={q:.6f}")
+    mean, var, q, event_prob, share = population_stats(load_config(args.config))
+    print(
+        f"{args.config}: prior_mean={mean:.4f} prior_var={var:.4f} process_var_per_day={q:.6f} "
+        f"event_prob={event_prob:.4f} ordinary_share={share:.4f}"
+    )
 
 
 if __name__ == "__main__":

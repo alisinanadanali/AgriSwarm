@@ -28,6 +28,12 @@ belief:                # nüfus öncülü ve q: scripts/compute_prior.py, ayrıl
   prior_var: 0.0260
   process_var_per_day: 0.000146   # q: uçuşlar arası değişim varyansı / gün
 
+change:                # bugünkü değişimin modeli (T02c); olay karışımı: scripts/compute_prior.py
+  corr_length_cells: 2.0   # değişimin ilişki uzunluğu, yönsüz; 0: komşu aktarımı yok
+  max_neighbors: 16        # hücre başına kullanılan en yakın ölçülmüş hücre
+  event_prob: 0.0401       # seyrek büyük değişim bileşeninin öncül olasılığı
+  ordinary_share: 0.0882   # olağan bileşenin varyansı / (q * gün); 1: tek Gauss
+
 scenario:                    # tarihler arası gizli durum (T02b); istatistiksel, biyolojik model değil
   n_past: 3                  # geçmiş uçuş sayısı
   interval_days: 7

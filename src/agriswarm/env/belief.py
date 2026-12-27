@@ -49,6 +49,9 @@ class Belief:
         b.mean, b.var = mean.copy(), var.copy()
         return b
 
+    def has_seen(self, id: MeasurementId) -> bool:
+        return id in self._seen
+
     def update(self, observations: Iterable[Observation]) -> int:
         """Yeni ölçümleri işle ve sayısını döndür. Görülmüş kimlik bilgi eklemez."""
         n_new = 0

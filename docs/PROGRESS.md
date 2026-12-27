@@ -61,4 +61,19 @@
 - Örnek çıktı (experiment, seed 42–49, tür başına 8 parsel): bugünkü durum için MAE filtrede 0,066–0,075, yalnız öncülde 0,112–0,121, son gözlemde 0,120–0,126; son geçmiş uçuşta ortalama %15 hücre eksik. Küçük örnektir.
 - Açık sorunlar: Yeni kötüleşmede |w| > 0,2 olan hücrelerde filtre hatası, bildirdiği standart sapmanın yaklaşık 4,5 katı (iyileşmede 2,6). Aynı `q` ile kurulan Gauss değişim modeli T02c'de `P(w > δ)`'yı gerçek olayda bile sıfıra yakın tutar.
 - Sıradaki görev: T02c — Şaşırtıcı ölçüm ve henüz görülmeyen komşular
-- Kullanıcı onayı: Onaylandı (2026-12-27), commit; push ayrıca onaylanacak
+- Kullanıcı onayı: Onaylandı (2026-12-27), commit + push
+
+## T02c — Şaşırtıcı ölçüm ve henüz görülmeyen komşular
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-014, D-015, D-016
+- Değiştirilen dosyalar: `src/agriswarm/env/change.py` (yeni), `src/agriswarm/env/belief.py` (`has_seen`), `configs/*.yaml` (`change`), `scripts/compute_prior.py`, `scripts/plot_change.py` (yeni), `tests/test_change.py` (yeni), `tests/test_sensor_belief.py`, `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe scripts/compute_prior.py --config configs/experiment.yaml` (ve `debug.yaml`)
+  - `.venv/Scripts/python.exe -m pytest <dosya>` (beş test dosyası paralel)
+  - `.venv/Scripts/python.exe scripts/plot_change.py --config configs/experiment.yaml --seed 42` (ve `debug.yaml`)
+- Test sonucu (gerçek): 148 passed (33 T02c + 48 T02b + 28 T02a + 39 önceki)
+- Ölçüm (experiment, tür başına 6 parsel, seed 100042–100047, her iki şeritten biri Survey, geçici betik): yeni kötüleşmede `w > 0,2` olan 366 hücrede `P(w > 0,2) > 0,5` oranı taranan hücrelerde 0,68, görülmeyenlerde 0,49; tek Gauss ve komşusuz kontrollerde 0,00. Olay olmayan hücrelerde yanlış işaretleme: onset %0,10, kalıcı %0,05, iyileşme %0,05, olağan gelişim %0,73. Kalıcı türde tek ölçümde `z > 2` oranı %1,9, `z > 3` oranı %0,1. Küçük örnektir; 0,2 eşiği yalnız gösterimdir.
+- Yerel çözümün yoğun çözümle farkı (debug, tek Gauss, 20 parsel): `w` ortalamasında ortalama 0,0026, en büyük 0,032 (posterior standart sapmasının 1,2 katı). Komşu sınırı kaldırılınca en büyük fark 0,0012.
+- Açık sorunlar: (1) Olağan gelişimde yanlış işaretleme diğer türlerin yaklaşık 15 katı; filtrede eğilim terimi yok (D-013). (2) Güncelleme çekim başına yaklaşık 6,5 ms (T02a tipi güncellemeden belirgin yavaş); T14 eğitim bütçesine girdidir. (3) İlişki uzunluğu ve olay öncülü ihtiyatlı (D-015, D-016).
+- Sıradaki görev: T03 — Drone hareketi, zorunlu rota ve ek bütçe
+- Kullanıcı onayı: Onaylandı (2026-12-27), commit + push

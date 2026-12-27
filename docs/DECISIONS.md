@@ -104,3 +104,27 @@
 - Gerekçe: Basit ve elle doğrulanabilir; 3 uçuştan eğilim kestirmek gürültülüdür.
 - Etkilenen config/dosya: `src/agriswarm/env/forecast.py`, `configs/*.yaml` (`process_var_per_day`)
 - Geçerlilik / yeniden gözden geçirme koşulu: `q`, ayrılmış seed'lerdeki ortalama karesel değişimden hesaplandı (deney 0,000056; debug 0,000146). Değişim seyrek ve sıçramalı olduğundan bu `q` olay hücrelerinde belirsizliği belirgin biçimde düşük gösterir; T02c'de ele alınmalıdır.
+
+### D-014 | 2026-12-27 | T02c
+- Karar: Sürpriz ölçüsü
+- Kullanıcının seçimi: Güncellemeden önce hesaplanan **işaretli** standart yenilik `z`; pozitif yön kötüleşmedir. Uçuş başında dondurulan beklentiye göre sapma (`z_day`) ayrıca tutulur
+- Alternatif: Mutlak sapma
+- Gerekçe: İyileşme kötüleşme gibi alarm vermez.
+- Etkilenen config/dosya: `src/agriswarm/env/change.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: `z` olay olasılığı değildir; olay için `P(w > δ)` kullanılır, `δ` T06'da kararlaştırılır.
+
+### D-015 | 2026-12-27 | T02c
+- Karar: Değişim modeli
+- Kullanıcının seçimi: İki bileşenli karışım (olağan küçük değişim + seyrek büyük olay) ve en yakın 16 ölçülmüş hücreyle yerel aktarım
+- Alternatif: Tek `q` ile tek Gauss (`ordinary_share: 1` ile kontrol olarak durur)
+- Gerekçe: D-013'teki sorun: tek `q` gerçek olayı sıradan gürültü sayıyordu.
+- Etkilenen config/dosya: `src/agriswarm/env/change.py`, `configs/*.yaml` (`change`), `scripts/compute_prior.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Karışım, D-013 ile aynı seed'lerdeki bütün uçuş aralıklarından EM ile hesaplandı (deney: olay olasılığı 0,0312, olağan pay 0,2261; debug: 0,0401 / 0,0882). Toplam varyans `q·Δd` olarak kaldığından `P0` değişmez. Olaylar yalnız son aralıkta üretildiği için bu öncül bugünkü olay sıklığını düşük tutar (yalnız son aralıkta 0,048 / 0,100). `q` veya senaryo değişirse yeniden hesaplanır.
+
+### D-016 | 2026-12-27 | T02c
+- Karar: Komşuluk yapısı
+- Kullanıcının seçimi: Yönsüz, ilişki uzunluğu 2 hücre; `exp(−uzaklık²/2ℓ²)`, 6 hücreden ötesi yok sayılır
+- Alternatif: Ekim sırası boyunca daha uzun etki
+- Gerekçe: Sentetik yamalarda sıra yönü yok; kısa etki ihtiyatlıdır.
+- Etkilenen config/dosya: `configs/*.yaml` (`change.corr_length_cells`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Deney gridindeki yeni kötüleşmenin gerçek ilişkisi daha uzundur (4 hücrede yaklaşık 0,73; model 0,14 varsayar). ℓ = 4 denemesinde görülmeyen olay hücrelerinde yakalama 0,49 → 0,60, çekim başına süre yaklaşık 4 kat. T14'ten önce gözden geçirilir.
