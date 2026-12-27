@@ -23,6 +23,23 @@ sensor:                # simülasyon varsayımı; fiziksel kalibrasyon değildir
     footprint: 1
     sigma: 0.05
 
-belief:                # geçmişsiz öncül: scripts/compute_prior.py, ayrılmış seed 900000-900199
-  prior_mean: 0.1173
-  prior_var: 0.0229
+belief:                # nüfus öncülü ve q: scripts/compute_prior.py, ayrılmış seed 900000-900199
+  prior_mean: 0.1282
+  prior_var: 0.0260
+  process_var_per_day: 0.000146   # q: uçuşlar arası değişim varyansı / gün
+
+scenario:                    # tarihler arası gizli durum (T02b); istatistiksel, biyolojik model değil
+  n_past: 3                  # geçmiş uçuş sayısı
+  interval_days: 7
+  weights:                   # bütün türler eşit olasılıklı (D-012)
+    persistent: 0.25         # stres yerinde kalır
+    trend: 0.25              # beklenen gelişim
+    recovery: 0.25           # iyileşme
+    onset: 0.25              # yeni yerel kötüleşme
+  # Aşağıdaki büyüklükler GEÇİCİ VARSAYIM
+  natural_change: 0.03       # aralık başına doğal oynama üst genliği
+  trend_per_day: [0.005, 0.015]
+  patch_amplitude: [0.3, 0.6]
+  recovery_fraction: [0.5, 1.0]
+  past_route_complete_prob: 0.6        # geçmiş rotanın tam bitme olasılığı
+  past_route_fraction: [0.5, 1.0]      # bitmediyse tamamlanan oran

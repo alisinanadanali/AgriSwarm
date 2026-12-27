@@ -78,4 +78,29 @@
 - Alternatif: Elle seçilmiş geniş öncül
 - Gerekçe: Tekrar üretilebilir; değerlendirme haritalarından bilgi taşımaz.
 - Etkilenen config/dosya: `configs/*.yaml` (`belief`), `scripts/compute_prior.py`
+- Güncelleme (T02b, 2026-12-27): Senaryo katmanı dağılımı değiştirdiği için aşağıdaki koşul gereği aynı seed'lerle yeniden hesaplandı (önceki uçuş tarihindeki durum). Deney: 0,1381 / 0,0303; debug: 0,1282 / 0,0260.
 - Geçerlilik / yeniden gözden geçirme koşulu: Bu seed'ler eğitim, doğrulama ve testte kullanılmaz (T14). `field` ayarları veya T02b senaryo katmanı bugünkü dağılımı değiştirirse yeniden hesaplanır. Gerçek dağılım çarpıktır (çoğu hücre düşük, az hücre yüksek stres); Gauss öncül yaklaşıktır.
+
+### D-011 | 2026-12-27 | T02b
+- Karar: Geçmiş uzunluğu
+- Kullanıcının seçimi: 7 gün arayla 3 geçmiş uçuş + bugün. Eksik geçmiş ayrı bir senaryo değildir; önceki uçuşun rotasından doğar: her drone kendi bölgesinde şerit rotası izler, rota erken bittiyse ulaşılmayan hücreler kayıtta yoktur (kullanıcı düzeltmesi)
+- Alternatif: Tek geçmiş uçuş
+- Gerekçe: Kalıcı stres ile yeni kötüleşme ayırt edilebilir.
+- Etkilenen config/dosya: `configs/*.yaml` (`scenario`), `src/agriswarm/env/scenario.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: **Geçici varsayımlar:** rota %60 olasılıkla tam biter, bitmezse %50–100'ü tamamlanır (uçuş ve drone başına bağımsız); başlangıç kenarı rastgele üst/alt. T03'te üs konumu ve bütçe belirlenince gözden geçirilir.
+
+### D-012 | 2026-12-27 | T02b
+- Karar: Senaryo karışımı
+- Kullanıcının seçimi: Dört tür (kalıcı, olağan gelişim, yeni kötüleşme, iyileşme), hepsi eşit katsayıyla: 0,25. Ölçüm paraziti yoktur; ölçümde yalnız D-009 sensör gürültüsü bulunur (kullanıcı düzeltmesi)
+- Alternatif: Altı tür (parazit ve eksik geçmiş ayrı tür); olağanlığa göre farklı katsayılar (0,40/0,30/0,15/0,15). İkisi de denendi, kullanıcı vazgeçti
+- Gerekçe: Kullanıcı tercihi; türler dengeli örneklenir. Eşit oran gerçek saha sıklığı iddiası değildir. Yanlış alarmlar sıradan sensör gürültüsü üzerinden ölçülür.
+- Etkilenen config/dosya: `configs/*.yaml` (`scenario`), `src/agriswarm/env/scenario.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: **Geçici varsayımlar:** doğal oynama 0,03; eğilim günde %0,5–1,5; yama genliği 0,3–0,6; iyileşme %50–100; olay ve iyileşme yalnız son aralıkta. T14'ten önce gözden geçirilir.
+
+### D-013 | 2026-12-27 | T02b
+- Karar: Bugünün başlangıç tahmini
+- Kullanıcının seçimi: `mu0 = m`, `P0 = V + q·Δd` filtresi; son gözlem yöntemi karşılaştırma olarak kalır
+- Alternatif: Eğilim terimli filtre
+- Gerekçe: Basit ve elle doğrulanabilir; 3 uçuştan eğilim kestirmek gürültülüdür.
+- Etkilenen config/dosya: `src/agriswarm/env/forecast.py`, `configs/*.yaml` (`process_var_per_day`)
+- Geçerlilik / yeniden gözden geçirme koşulu: `q`, ayrılmış seed'lerdeki ortalama karesel değişimden hesaplandı (deney 0,000056; debug 0,000146). Değişim seyrek ve sıçramalı olduğundan bu `q` olay hücrelerinde belirsizliği belirgin biçimde düşük gösterir; T02c'de ele alınmalıdır.

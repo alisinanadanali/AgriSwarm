@@ -1,6 +1,8 @@
-"""Geçmişsiz başlangıç öncülünü ayrılmış seed kümesinden hesapla (T02a).
+"""Nüfus öncülünü ve süreç gürültüsü q'yu ayrılmış parsellerden hesapla (T02a/T02b).
 
-Bu seed'ler yalnız öncül içindir; eğitim, doğrulama ve testte kullanılmaz.
+Bu seed'ler yalnız burada kullanılır; eğitim, doğrulama ve testte kullanılmaz.
+Öncül: önceki uçuş tarihindeki (d-1) gizli stresin havuzlanmış ortalama ve varyansı.
+q: ardışık uçuşlar arası değişimin karesel ortalaması / gün.
 
 Kullanım:
     python scripts/compute_prior.py --config configs/experiment.yaml
@@ -11,24 +13,30 @@ import argparse
 import numpy as np
 
 from agriswarm.config import load_config
-from agriswarm.env.field import FieldConfig, generate_field
+from agriswarm.env.field import FieldConfig
+from agriswarm.env.scenario import SPLITS, ScenarioConfig, generate_parcel
+
+N_PARCELS = 200
 
 
-def population_prior(cfg: FieldConfig, first_seed: int, n: int) -> tuple[float, float]:
-    """Bütün hücrelerin havuzlanmış ortalaması ve varyansı."""
-    maps = np.stack([generate_field(cfg, first_seed + i).stress for i in range(n)])
-    return float(maps.mean()), float(maps.var())
+def population_stats(raw: dict, n: int = N_PARCELS) -> tuple[float, float, float]:
+    """(prior_mean, prior_var, q)."""
+    fc, sc = FieldConfig.from_dict(raw["field"]), ScenarioConfig.from_dict(raw["scenario"])
+    first = SPLITS["prior"][0]
+    prev, sq = [], []
+    for i in range(n):
+        truth = generate_parcel(sc, fc, first + i).truth
+        prev.append(truth[-2])
+        sq.append(np.mean(np.diff(truth, axis=0) ** 2))
+    return float(np.mean(prev)), float(np.var(prev)), float(np.mean(sq) / sc.interval_days)
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--config", required=True)
-    p.add_argument("--first-seed", type=int, default=900_000)
-    p.add_argument("--n", type=int, default=200)
     args = p.parse_args()
-    cfg = FieldConfig.from_dict(load_config(args.config)["field"])
-    mean, var = population_prior(cfg, args.first_seed, args.n)
-    print(f"{args.config}: prior_mean={mean:.4f} prior_var={var:.4f} (std={var**0.5:.4f})")
+    mean, var, q = population_stats(load_config(args.config))
+    print(f"{args.config}: prior_mean={mean:.4f} prior_var={var:.4f} process_var_per_day={q:.6f}")
 
 
 if __name__ == "__main__":

@@ -48,3 +48,17 @@
 - Açık sorunlar: `covered` maskesi yalnız Survey ile açılır (T03 kapsama sözleşmesine uygun yorum); Inspection yalnız `count`'u artırır. Bölge sahipliği kontrolü T03'tedir.
 - Sıradaki görev: T02b — Önceki uçuşlardan bugünün tahmini
 - Kullanıcı onayı: Onaylandı (2026-12-27), commit + push
+
+## T02b — Önceki uçuşlardan bugünün tahmini
+- Durum: Tamamlandı (revizyonlar: parazit kaldırıldı, eksik geçmiş rotadan doğuyor, dört tür eşit katsayılı)
+- Onaylanan parametreler: D-011, D-012, D-013 (geçici varsayımlar D-012'de); D-010 değerleri yeniden hesaplandı
+- Değiştirilen dosyalar: `src/agriswarm/env/scenario.py`, `src/agriswarm/env/forecast.py`, `src/agriswarm/env/belief.py` (`from_maps`), `configs/*.yaml`, `scripts/compute_prior.py`, `scripts/plot_forecast.py`, `tests/test_scenario_forecast.py`, `tests/test_sensor_belief.py`, `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`. `field.py` değişmedi.
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe scripts/compute_prior.py --config configs/experiment.yaml` (ve `debug.yaml`)
+  - `.venv/Scripts/python.exe -m pytest <dosya>` (dört test dosyası paralel)
+  - `.venv/Scripts/python.exe scripts/plot_forecast.py --config configs/experiment.yaml --seed 42` (ve `debug.yaml`)
+- Test sonucu (gerçek): 115 passed (48 T02b + 28 T02a + 39 önceki)
+- Örnek çıktı (experiment, seed 42–49, tür başına 8 parsel): bugünkü durum için MAE filtrede 0,066–0,075, yalnız öncülde 0,112–0,121, son gözlemde 0,120–0,126; son geçmiş uçuşta ortalama %15 hücre eksik. Küçük örnektir.
+- Açık sorunlar: Yeni kötüleşmede |w| > 0,2 olan hücrelerde filtre hatası, bildirdiği standart sapmanın yaklaşık 4,5 katı (iyileşmede 2,6). Aynı `q` ile kurulan Gauss değişim modeli T02c'de `P(w > δ)`'yı gerçek olayda bile sıfıra yakın tutar.
+- Sıradaki görev: T02c — Şaşırtıcı ölçüm ve henüz görülmeyen komşular
+- Kullanıcı onayı: Onaylandı (2026-12-27), commit; push ayrıca onaylanacak

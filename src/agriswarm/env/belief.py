@@ -40,6 +40,15 @@ class Belief:
         self.covered = np.zeros(shape, dtype=bool)  # bugün doğrudan Survey ile tarandı
         self._seen: dict[MeasurementId, Observation] = {}
 
+    @classmethod
+    def from_maps(cls, mean: np.ndarray, var: np.ndarray, flight: int) -> "Belief":
+        """Hazır tahmin ve varyansla başla (ör. geçmişten). Sayım ve kapsama sıfırdır."""
+        if mean.shape != var.shape or not (np.isfinite(mean).all() and (var > 0).all()):
+            raise ValueError("mean/var aynı biçimde, mean sonlu, var pozitif olmalı")
+        b = cls(*mean.shape, BeliefConfig(0.0, 1.0), flight)
+        b.mean, b.var = mean.copy(), var.copy()
+        return b
+
     def update(self, observations: Iterable[Observation]) -> int:
         """Yeni ölçümleri işle ve sayısını döndür. Görülmüş kimlik bilgi eklemez."""
         n_new = 0

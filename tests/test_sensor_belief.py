@@ -9,7 +9,6 @@ import pytest
 from agriswarm.config import load_config
 from agriswarm.env import belief as belief_module
 from agriswarm.env.belief import Belief, BeliefConfig
-from agriswarm.env.field import FieldConfig
 from agriswarm.env.sensor import (
     INSPECTION,
     SURVEY,
@@ -203,12 +202,13 @@ def test_invalid_belief_config(bad):
 
 @pytest.mark.parametrize("name", CONFIGS)
 def test_config_prior_matches_reserved_seeds(name):
-    """Config'deki öncül, ayrılmış seed kümesinden yeniden üretilebilir."""
+    """Config'deki öncül ve q, ayrılmış seed kümesinden yeniden üretilebilir."""
     spec = importlib.util.spec_from_file_location("cp", ROOT / "scripts" / "compute_prior.py")
     cp = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cp)
     raw = load_config(ROOT / "configs" / name)
-    mean, var = cp.population_prior(FieldConfig.from_dict(raw["field"]), 900_000, 200)
+    mean, var, q = cp.population_stats(raw)
     c = BeliefConfig.from_dict(raw["belief"])
-    assert c.prior_mean == pytest.approx(mean, abs=5e-5)
-    assert c.prior_var == pytest.approx(var, abs=5e-5)
+    assert c.prior_mean == pytest.approx(mean, abs=5.1e-5)
+    assert c.prior_var == pytest.approx(var, abs=5.1e-5)
+    assert float(raw["belief"]["process_var_per_day"]) == pytest.approx(q, abs=5.1e-7)

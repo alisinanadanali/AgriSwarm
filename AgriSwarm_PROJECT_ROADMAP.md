@@ -94,7 +94,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Stres deseni | Eliptik, çarpıtılmış (warp) ve dokulu yamalar | Onaylı (D-007; D-005'in yerine) | T01 |
 | Bölge | Sabit dikey sahiplik; sınır geçişi serbest | Onaylı (D-006) | T01 |
 | Kamera | Survey geniş/kaba, Inspection dar/hassas; hücre başına ayrı ölçüm | Onaylı (D-008, D-009) | T02a |
-| Geçmiş | Ayrı senaryo katmanı; tarih `d`, uçuş içi adım `t` | Öneri | T02b |
+| Geçmiş | Ayrı senaryo katmanı; tarih `d`, uçuş içi adım `t` | Onaylı (D-011–D-013) | T02b |
 | Sürpriz ve mekânsal aktarım | Güncelleme öncesi işaretli `z`; değişimde sınırlı komşuluk | Öneri | T02c |
 | Uçuş | Ayrık hareket + ölçüm; eşzamanlı karar | Öneri | T03 |
 | Enerji / zaman | Zorunlu rota + dönüş + rezerv + serbest ek bütçe | Öneri | T03 |
@@ -243,7 +243,7 @@ Bu başlangıç için önerilen modüler yapıdır. Her görevin gerektirdiği d
 
 #### [ ] T02 — Ölçüm, geçmiş beklentisi ve sürpriz (ana görev)
 
-T02 üç alt göreve ayrılmıştır. Her biri ayrı sorulur, uygulanır, incelenir ve onaylanır; ana görev ancak üçü de onaylanınca tamamlanır. T02a onaylandı; T02b ve T02c'deki teknik tercihler **onay bekleyen önerilerdir**.
+T02 üç alt göreve ayrılmıştır. Her biri ayrı sorulur, uygulanır, incelenir ve onaylanır; ana görev ancak üçü de onaylanınca tamamlanır. T02a ve T02b onaylandı; T02c'deki teknik tercihler **onay bekleyen önerilerdir**.
 
 ##### [x] T02a — Bugünkü ölçüm ve temel belief
 - **Sor (en çok üç karar):**
@@ -255,14 +255,15 @@ T02 üç alt göreve ayrılmıştır. Her biri ayrı sorulur, uygulanır, incele
 - **İnceleme (somut çıktı):** Aynı hücrede iki modun ölçüm örnekleri; gizli harita, tahmin, varyans ve kapsama maskesinin yan yana PNG'si. Fiziksel kalibrasyon olmadığı belirtilir.
 - **Durum:** Onaylandı (D-008, D-009, D-010).
 
-##### [ ] T02b — Önceki uçuşlardan bugünün tahmini
+##### [x] T02b — Önceki uçuşlardan bugünün tahmini
 - **Sor (en çok üç karar):**
-  1. *Geçmiş uzunluğu.* Öneri: 3 geçmiş uçuş + bugün, 7 gün aralık; bazı parsellerde eksik uçuş veya eksik hücre. Alternatif: tek geçmiş uçuş.
-  2. *Senaryo karışımı.* Öneri: kalıcı yüksek stres, olağan gelişim eğilimi, yeni yerel kötüleşme, iyileşme, ölçüm paraziti ve eksik geçmiş; oranlar config'de, senaryo türü gizli. Alternatif: önce yalnız kalıcı + yeni kötüleşme.
+  1. *Geçmiş uzunluğu.* Öneri: 3 geçmiş uçuş + bugün, 7 gün aralık; eksik hücreler önceki uçuşun ulaşmadığı rota parçasından doğar. Alternatif: tek geçmiş uçuş.
+  2. *Senaryo karışımı.* Öneri: kalıcı yüksek stres, olağan gelişim eğilimi, yeni yerel kötüleşme ve iyileşme; eşit katsayılar (0,25) config'de, senaryo türü gizli. Ölçüm paraziti yoktur. Alternatif: önce yalnız kalıcı + yeni kötüleşme.
   3. *Başlangıç tahmini.* Öneri: zaman aralığına göre belirsizliği artan filtre, `μ0 = m`, `P0 = V + q·Δd`. Son gözlem yöntemi karşılaştırma olarak kalır. Alternatif: eğilim terimli filtre.
 - **Kod (en az):** `generate_field` değiştirilmeden, onu kalıcı taban olarak kullanan ayrı senaryo katmanı. Yeni bileşenler ayrı türetilmiş seed kullanır; tek günlü T01 çıktıları aynı kalır. Tarihler ilişkilidir: her tarih bağımsız tarla olarak çekilmez ve bugünün doğru haritası gürültülenip geçmiş gibi verilmez. Geçmiş, T02a sensörüyle o tarihin gizli haritasından üretilip kaydedilir. İlk karşılaştırmada bütün politikalar aynı kayıtlı geçmişten başlar.
 - **Doğrula:** Gelecekteki veriyi (bugün dahil) değiştirmek `μ0` ve `P0`'ı değiştirmez; aynı bugünkü değer farklı geçmişte farklı sapma verir; eksik geçmişte geniş belirsizliğe dönülür; önceki günlerin gözlemi bugünkü kapsama maskesini açmaz; T01 testleri ve aynı seed çıktıları değişmez; gizli etiket, küme parametresi, merkez ve gelecek ölçümler hiçbir gözlem kanalında yoktur; eğitim/test bölünmesi parsel kimliğiyle yapılır, aynı parselin örtüşen tarih pencereleri paylaşılmaz.
 - **İnceleme (somut çıktı):** Her senaryo türünden bir parselde tarih şeridi: gizli haritalar (debug), geçmiş ölçümler, `μ0`, `√P0` ve bugünkü gerçek değişim.
+- **Durum:** Onaylandı (D-011, D-012, D-013).
 
 ##### [ ] T02c — Şaşırtıcı ölçüm ve henüz görülmeyen komşular
 - **Sor (en çok üç karar):**
@@ -277,7 +278,7 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 
   Dondurulan günlük beklentiye göre bugünkü sapma ise `y − μ0` ve `P0` ile ayrıca saklanır; yoksa ilk ölçüm tahmini kaydırdıktan sonra asıl değişim görünmez olur. `z` bir hastalık olasılığı değildir. Mekânsal ilişki yalnız **değişime** uygulanır: günlük beklentiden sapmaların öncül kovaryansı `q·Δd·ρ(uzaklık) + V` (V köşegen; aynı hücrenin tekrar ölçümleri `V`'yi paylaşır). Böylece köşegen `P0` olarak kalır, `ρ` birim matris olunca bağımsız hücre modeli geri gelir ve `w`'nin posterior'u T06'daki `p = P(w > δ)` için doğrudan kullanılır. İdari A/B sınırı bu ilişkide agronomik sınır sayılmaz.
 - **Kod (en az):** Yenilik hesabı ve yerel aktarım ayrı fonksiyonlar. Komşu tahmini ve varyansı değişebilir; doğrudan ölçüm sayısı ve kapsama maskesi değişemez. 4.800 × 4.800 yoğun matrisin her adımda tersi alınmaz (yalnız saklanması bile float64 ile yaklaşık 184 MB'dir); küçük yerel sistemler çözülür.
-- **Doğrula:** Sıfır ilişkide T02a sonucu; gürültü arttıkça azalan etki; uzak veya ilgisiz sırada zayıf etki; geçmişi benzer iki noktanın ters yönlerde değişmesinde doğrudan ölçümlerin baskın kalması; saf sensör hatasında yanlış çağrı oranının ölçülmesi; debug gridinde yerel modelin yoğun çözümle farkının raporlanması; A/B sınırının iki yanında aynı davranış.
+- **Doğrula:** Sıfır ilişkide T02a sonucu; gürültü arttıkça azalan etki; uzak veya ilgisiz sırada zayıf etki; geçmişi benzer iki noktanın ters yönlerde değişmesinde doğrudan ölçümlerin baskın kalması; gerçek değişim yokken sıradan sensör gürültüsünün yol açtığı yanlış çağrı oranının ölçülmesi; debug gridinde yerel modelin yoğun çözümle farkının raporlanması; A/B sınırının iki yanında aynı davranış.
 - **İnceleme (somut çıktı):** Tek örnekte sırayla: önceki tarihler, bugünkü ilk tahmin, ölçüm, `z`, yeni tahmin, belirsizlik ve doğrudan taranan alan. Kalıcı seviye, güne göre değişim, sonraki ölçümdeki sürpriz ve belirsizlik ayrı panellerde.
 
 #### [ ] T03 — Drone hareketi, zorunlu rota ve ek bütçe
@@ -535,9 +536,9 @@ Not: Venv etkinleştirme komutu işletim sistemine göre değişir; bu depodaki 
 
 T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003 ile kapandı; T01 kararları D-004, D-006 ve D-007'dir. Bunlar yeniden sorulmaz.
 
-T02a kararları D-008, D-009 ve D-010 ile kapandı.
+T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-İlk eksik görev **T02b**'dir. Kullanıcıya yalnızca §4'teki T02b kararlarını sor: geçmiş uzunluğu, senaryo karışımı, başlangıç tahmini. Ardından **bekle**. T02c ve sonrasının kararları T02b onaylanmadan sorulmaz; tüm parametreleri tek turda toplama.
+İlk eksik görev **T02c**'dir. Kullanıcıya yalnızca §4'teki T02c kararlarını sor: sürpriz ölçüsü, mekânsal model, ilişki yapısı. Mekânsal model sorusunda D-013'teki `q` sorununu (ani değişimin küçümsenmesi) da ele al. Ardından **bekle**. T03 ve sonrasının kararları T02c onaylanmadan sorulmaz; tüm parametreleri tek turda toplama.
 
 ---
 
@@ -595,7 +596,7 @@ Künyeler DOI kayıtlarından, içerik notları özetlerden alınmıştır; tam 
 | V1 | Hücre başına bağımsız ölçüm, kırpılmamış Gauss gürültüsü | T02a — onaylandı (D-008) |
 | V2 | Survey 3 × 3 / σ 0,15; Inspection 1 × 1 / σ 0,05 | T02a — onaylandı (D-009) |
 | V3 | Geçmişsiz başlangıç öncülü ayrılmış seed kümesinden | T02a — onaylandı (D-010) |
-| V4 | 3 geçmiş uçuş, 7 gün aralık, altı senaryo türü, `q` | T02b |
+| V4 | 3 geçmiş uçuş, 7 gün aralık, rota kaynaklı eksikler, dört eşit katsayılı senaryo türü, `q` | T02b — onaylandı (D-011–D-013) |
 | V5 | Değişimde yerel Gauss modeli, ilişki uzunluğu, 16 ölçüm sınırı | T02c |
 | V6 | Aynı rota noktasına dönüş koşulu, maliyetler, rezerv, çakışma kuralı | T03 |
 | V7 | Bir adım mesaj gecikmesi; uçuş içi ön değerlendirme mümkün | T04 |
