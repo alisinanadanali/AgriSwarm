@@ -1,8 +1,8 @@
 # AgriSwarm — Iteratif Araştırma ve Geliştirme Roadmap'i
 
 > **Proje:** Adaptive Crop Health Monitoring with General-Sum Multi-Agent PPO  
-> **Sürüm:** 0.1 — araştırma taslağı  
-> **Amaç:** İki multispektral drone'un belirsizlik altında bitki sağlığı haritalaması, görev paylaşımı ve adaptif tarama kararlarını öğrenmesini modellemek.  
+> **Sürüm:** 0.2 — araştırma taslağı (değişiklikler ve açık varsayımlar: §11)  
+> **Amaç:** Zorunlu taramasını bitirebilen iki multispektral drone'un, geçmişe göre şaşırtıcı bir gözlemde ayrıntılı inceleme, yardım isteme ve yardım etme kararlarını belirsizlik altında modellemek.  
 > **Yaklaşım:** General-sum stokastik oyun, CTDE, etmene özgü ödüller ve merkezi critic'ler içeren MAPPO varyantı.  
 > **Hedef çıktı:** Tekrarlanabilir bir MARL deneyi, görsel simülasyon, GitHub araştırma deposu ve LinkedIn'de anlatılabilir sonuçlar.
 
@@ -54,78 +54,130 @@ Benden açık onay gelmedikçe sonraki göreve geçme.
 
 ## 1. Araştırma problemi ve sınırlar
 
-İki farklı sorumluluk bölgesine atanmış, multispektral algılama yeteneğine sahip otonom drone aynı tarım arazisinde çalışır. Hem arazinin ortak sağlık haritasını tamamlamak hem de kendi bölgesindeki görev başarısını ve enerji maliyetini yönetmek isterler.
+İki komşu parselin her biri kendi drone'una atanmıştır. Her drone, kendi bölgesinde sabit şeritler boyunca gidip gelerek temel Survey taramasını bitirebilir ve üsse dönebilir. Bu rota her zaman uygulanabilir bir **yedek plandır**. Öğrenilecek ya da planlanacak seçim, kısıtlı **ilave** enerji ve zamanın nerede harcanacağıdır.
 
-Drone'lar gerçek bitki sağlığını başlangıçta bilmez. Ölçümlerinden belirsizliği azaltacak bir **belief map** (tahmin ve güven haritası) oluşturur; geniş alanlı tarama ile detaylı inceleme arasında karar verirler. Diğer drone'un görev bölgesine yardım etmeleri mümkündür, zorunlu değildir.
+Drone'lar gerçek bitki sağlığını bilmez. Önceki uçuşların kayıtlı ölçümlerinden bugün için bir beklenti kurar, uçuş sırasında ölçtükçe bir **belief map** (tahmin ve belirsizlik haritası) günceller. Beklentiden sapan bir gözlem, yerinde ayrıntılı incelemeyi, diğer drone'a çağrı göndermeyi veya ikisini birden değerli kılabilir. Diğer drone yardım etmek zorunda değildir.
 
-**Araştırma sorusu:** Ortak ve bireysel teşviklerin ağırlığı, kısmi gözlem altında öğrenen drone'ların iş birliği, görev paylaşımı, bilgi edinme stratejileri ve toplam sistem performansını nasıl etkiler?
+**Ana araştırma sorusu:** İki drone kendi bölgesinin temel taramasını ve dönüşünü tamamlayabiliyorken geçmişe göre şaşırtıcı bir gözlem, hangi koşullarda birinin merkezde ayrıntılı inceleme yapmasını ve diğerinin kendi inceleme fırsatından vazgeçip çevreyi araştırmasını değerli kılar? Ortak fayda ile bölgesel sorumluluğun ağırlıkları, yardım **talep etme** ve **kabul etme** davranışlarını nasıl değiştirir?
 
-**Hipotezler — kanıtlanacak sonuç değil:**
+**Neden genel toplamlı oyun?** Örnek gerekçe, iki komşu parselin kendi hizmet hedefleri ile ortak bir izleme faydasının birlikte bulunmasıdır. Aynı işletmenin tek hedefli filosu ise **tam ortak ödüllü kontrol grubu** olarak ele alınır. İki robotun varlığı tek başına çıkar çatışması kanıtı değildir.
 
-- H1 — CTDE kullanımı, eşdeğer bağımsız öğrenme (IPPO) yaklaşımına göre koordinasyonu iyileştirebilir.
-- H2 — Ortak/bireysel teşvik oranı değiştikçe karşılıklı yardım, mükerrer tarama ve bölgesel görev başarısı değişebilir.
-- H3 — Öğrenilmiş Survey/Inspection seçimi, sabit tarama moduna kıyasla enerji başına daha fazla doğrulanabilir bilgi kazanımı sağlayabilir.
+**Politikaya önceden kodlanmayacaklar:** birlikte hareket etme, çağrıya uyma, sabit bir önem eşiği. Bunları içeren kurallar yalnızca açıkça etiketli karşılaştırma politikalarında bulunur (T09, Ç2).
 
-**MVP kapsamı:** 2D, ayrık grid, tam iki drone, sentetik bitki stres haritası, basit sensör ölçüm modeli, ayrık hareket/ölçüm eylemleri, sınırlı görev süresi ve batarya, yerel gözlem ve ayrı ödüller. Bitki sağlığı, bir uçuş görevi sırasında sabit kabul edilir.
+**Ayrı ayrı sınanacak üç bileşen:** (1) geçmiş veriye dayalı tahmin, (2) uçuşta güncelleme ve mekânsal aktarım, (3) yardım kararı.
 
-**MVP dışı:** Gerçek drone kontrolü, fiziksel uçuş doğrulaması, gerçek hastalık teşhisi, gerçek kamera kalibrasyonu, sürekli kontrol, gerçek zamanlı telemetri, 3D uçuş motoru, çok günlü bitki gelişimi. Bunlar MVP'nin sonuçları değerlendirilmeden eklenmez.
+**Hipotezler — kanıtlanacak sonuç değil** (kimlikler korunmuştur, 0.1 ile eşleşme §11'de):
+
+- H1 — CTDE kullanımı, eşdeğer bağımsız öğrenme (IPPO) yaklaşımına göre çağrı/yardım koordinasyonunu iyileştirebilir.
+- H2 — Ortak/bölgesel ağırlık oranı değiştikçe talep ve kabul olasılıkları, gereksiz tekrar ve B'nin bölgesel kaybı değişebilir. Etkinin mesafeye ve alternatif maliyete bağlı olması beklenir.
+- H3 — Ek bütçenin uyarlanabilir Survey/Inspection seçimiyle harcanması, aynı bütçeyle sabit moda kıyasla ortak hata maliyetini azaltabilir.
+- H4 (yeni) — Geçmişe dayalı beklenti ve uçuş içi mekânsal aktarım, yeni kötüleşmenin kaçırılmasını ayrı ayrı azaltabilir. Birlikte kullanıldıklarında etkileri toplanır olmak zorunda değildir.
+- H5 (yeni) — Alternatif maliyet yüksek olduğunda gönüllü yardım, her uygulanabilir çağrıya zorunlu yardımdan daha yüksek takım faydası `W` sağlayabilir. Alternatif maliyet düşükken fark kaybolabilir.
+
+**MVP kapsamı:** 2D ayrık grid, tam iki drone, sentetik stres indeksi, basit sensör modeli, ayrık hareket/ölçüm eylemleri, sınırlı süre ve batarya, yerel gözlem, sınırlı mesaj, ayrı ödüller. Aynı parselin gizli durumu **tarihler arasında ilişkili değişir**, tek bir uçuş boyunca sabittir. Geçmiş gözlemler önceden üretilir; yalnızca bugünkü uçuşun kararları öğrenilir.
+
+**MVP dışı:** Gerçek drone kontrolü, fiziksel uçuş doğrulaması, gerçek hastalık teşhisi, gerçek kamera kalibrasyonu, sürekli kontrol, gerçek zamanlı telemetri, 3D uçuş motoru, **birden çok uçuş gününü kapsayan politika öğrenimi, günler arası karşılıklılık (bugünkü yardımın yarın karşılık bulması), biyolojik hastalık/gelişim süreci modeli** ve ajanlar arasında görev devri. Basit istatistiksel geçmiş senaryosu (T02b) kapsam içidir ve biyolojik süreç modeli olduğu iddia edilmez. Kapsam dışı maddeler MVP sonuçları değerlendirilmeden eklenmez.
 
 ---
 
-## 2. Teknik tasarım — karar bekleyen başlangıç önerileri
+## 2. Teknik tasarım — kararlar ve öneriler
 
-| Alan | Önerilen başlangıç | İlk karar noktası |
-|---|---|---|
-| İsim | AgriSwarm | T00 |
-| Dil / ML | Python + NumPy + PyTorch | T00 |
-| Ortam arayüzü | PettingZoo Parallel API | T00/T05 |
-| Harita | 40 × 30 grid, 10 m/hücre, 12 ha (debug: daha küçük grid) | T01 |
-| Sağlık durumu | Normalize edilmiş sentetik stres değişkeni; 0 sağlıklı, 1 maksimum stres | T01 |
-| Stres deseni | Mekânsal kümeler, farklı şiddet ve rastgele konum | T01 |
-| Bölge | İki sorumluluk bölgesi; sınır geçişi serbest | T01 |
-| Kamera | İki ölçüm modu; kaba/geniş ve detaylı/dar; farklı gürültü | T02 |
-| Ölçüm modeli | İlk aşamada sentetik indeks/severity proxy, sonra Red/NIR/Red Edge opsiyonu | T02 |
-| Uçuş | Ayrık hareket + ölçüm; iki etmen eşzamanlı karar verir | T03 |
-| Enerji / zaman | Normalize batarya, mod bazlı maliyet, güvenli dönüş kontrolü | T03 |
-| Bilgi | Yerel belief ve seçilmiş mesajlar; merkezi state yalnızca eğitimde | T04 |
-| Öğrenme | Ayrı actor ve merkezi value critic'ler ile PPO | T10 |
-| Görselleştirme | Önce Matplotlib/animasyon; web arayüzü sonra | T08/T15 |
+Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** = yığın/tercih onaylı, ayrıntı açık; **Öneri** = kullanıcı onayı bekliyor.
+
+| Alan | Değer / önerilen başlangıç | Durum | Görev |
+|---|---|---|---|
+| İsim | AgriSwarm | Onaylı (D-003) | T00 |
+| Dil / ML | Python + NumPy + PyTorch (CPU) | Onaylı (D-001, D-002) | T00 |
+| Ortam arayüzü | PettingZoo Parallel API | Kısmen (D-001) | T05 |
+| Harita | 80 × 60 hücre, 10 m/hücre, 48 ha; debug 16 × 12 | Onaylı (D-004) | T01 |
+| Sağlık durumu | Normalize sentetik stres; 0 sağlıklı, 1 maksimum | Onaylı | T01 |
+| Stres deseni | Eliptik, çarpıtılmış (warp) ve dokulu yamalar | Onaylı (D-007; D-005'in yerine) | T01 |
+| Bölge | Sabit dikey sahiplik; sınır geçişi serbest | Onaylı (D-006) | T01 |
+| Kamera | Survey geniş/kaba, Inspection dar/hassas; hücre başına ayrı ölçüm | Öneri | T02a |
+| Geçmiş | Ayrı senaryo katmanı; tarih `d`, uçuş içi adım `t` | Öneri | T02b |
+| Sürpriz ve mekânsal aktarım | Güncelleme öncesi işaretli `z`; değişimde sınırlı komşuluk | Öneri | T02c |
+| Uçuş | Ayrık hareket + ölçüm; eşzamanlı karar | Öneri | T03 |
+| Enerji / zaman | Zorunlu rota + dönüş + rezerv + serbest ek bütçe | Öneri | T03 |
+| Bilgi | Yerel belief, sınırlı ve gecikmeli olay mesajı | Öneri | T04 |
+| Olay tanımı | `s_d − s_(d−1) > δ`; etiket yalnız değerlendirmede | Öneri | T06 |
+| Ödül | Karar riskindeki azalma: `α G + β G_i − λ E_i` | Öneri | T06 |
+| Öğrenme | Ayrı actor, merkezi ve ayrı getirili critic ile PPO | Öneri | T10 |
+| Görselleştirme | Önce Matplotlib/animasyon; web arayüzü sonra | Kısmen (D-001) | T08/T16 |
 
 Bir değer onaylandığında `configs/` içindeki yapılandırmaya ve karar günlüğüne yazılır. Testlerde küçük grid ve kısa görev; araştırma çalıştırmalarında ayrı konfigürasyon kullanılır. Gerçek uçuş menzili ya da tarama hassasiyeti iddiası yoktur.
 
+**Hesap bütçesi:** Hedef makine CPU'dur (i5-1235U, 12 iş parçacığı, 7,7 GB RAM, CUDA yok). Kabaca bir ölçek: 3 × 3 ayak izi, her adımda 1 hücre hareket ve yatay şeritlerle 40 × 60'lık bir bölge üs geçişleri hariç yaklaşık 797 hareket adımı ister; debug bölgesi (8 × 12) yaklaşık 29. Bu sayılar T03'ün zaman modeline ve T14'ün eğitim bütçesine girdidir, karar değildir.
+
+### Notasyon
+
+| Simge | Anlam |
+|---|---|
+| `d`, `t` | uçuş tarihi; uçuş içi karar adımı |
+| `s_d` | `d` tarihindeki gizli stres haritası (uçuş içinde sabit) |
+| `m`, `V` | `d−1` durumunun yalnız geçmişten hesaplanan hücre tahmini ve varyansı |
+| `μ0`, `P0` | uçuş başında **dondurulan** günlük beklenti ve varyansı |
+| `μ`, `P` | bugünkü ölçümlerle güncellenen tahmin ve kovaryans/varyans |
+| `w = s_d − s_(d−1)` | iki tarih arasındaki değişim |
+| `H`, `R` | ölçümün gördüğü alan; sensör gürültü varyansı |
+| `p` | modelin `w > δ` olasılık tahmini |
+
 ### State, observation, action ayrımı
 
-- **Gizli gerçeklik (simülatör):** Sağlık/stres haritası, ortam koşulları, konumlar, bataryalar ve fiziksel durum.
-- **Belief map:** Yalnızca toplanmış ölçümlerden tahmin edilen stres, belirsizlik ve ziyaret bilgisi. Birleşme/iletişim kuralları açıkça tanımlanır.
-- **Local observation oᵢ:** Drone'un kendi konumu, bataryası, kalan süre, yerel belief bilgisi ve izin verilen mesajlar. Gizli gerçek sağlık haritası, gelecekteki ölçümler veya diğer drone'un gizli bilgileri actor'a verilmez.
-- **Centralized training state s:** İki etmenin gözlemleri/izinli birleşik belief ve görev durumu. İlk sürümde critic'e de gerçek stres haritası verilmemesi önerilir; daha sonra ayrı privileged-critic ablasyonu yapılabilir. Execution'da critic kullanılmaz.
-- **Action mask:** Sınırlar, batarya, güvenli dönüş ve seçilen çarpışma kuralıyla geçerliliği hesaplanır. Maskenin gizli gerçeklik kullanmamasını test et.
+- **Gizli gerçeklik (simülatör):** Bütün tarihlerin stres haritaları, küme parametreleri ve merkezleri, senaryo türü, olay etiketi. Yalnızca veri üretimi ve ayrı değerlendirme erişir.
+- **İzinli geçmiş:** `d` öncesindeki ölçümler ve o anda bilinen bağlam (tarih aralığı gibi). Eksik ölçüm eksik olarak görünür.
+- **Belief map:** Hücre başına tahmin, varyans, son ölçüm zamanı, ölçüm sayısı ve bugünkü doğrudan kapsama maskesi ayrı alanlardır. Geçmişten veya komşudan gelen bilgi kapsama maskesini ve ölçüm sayısını değiştirmez.
+- **Local observation oᵢ:** Drone'un kendi konumu, bataryası, kalan süresi, kalan zorunlu rotası, serbest ek bütçesi, yerel belief'i ve kendisine **ulaşmış** mesajlar. Gizli harita, gelecekteki ölçümler, diğer drone'un özel bilgisi, önceki ödül ve merkezi değerlendirme haritası actor'a verilmez.
+- **Merkezi değerlendirici:** İki drone'un bugünkü tekil ölçümleri ile izinli geçmişin birleşiminden oluşan ortak tahmin haritası. Eğitim ödülü bununla hesaplanır, aktörlere açılmaz.
+- **Centralized training state s:** İki etmenin gözlemleri, izinli birleşik belief ve görev durumu. İlk sürümde critic'e de gerçek stres haritası verilmez; privileged-critic ayrı ablasyondur. Execution'da critic kullanılmaz.
+- **Action mask:** Sınırlar, batarya, zaman, kalan zorunlu rota, dönüş ve çakışma kuralıyla hesaplanır. Maske gizli gerçekliği veya diğer ajanın özel bilgisini kullanmaz ve sızdırmaz.
 
-### Ödül taslağı
+### Karar riski ve ödül taslağı
 
-Genel toplamlı oyun için ayrı ödüller:
+Olay tanımı ortaktır ve sabittir: `w > δ` (yeni kötüleşme). Gerçek etiket yalnız dış değerlendirmededir. Model kendi `p` tahminini üretir; `z` değeri doğruluk etiketi yapılmaz. Kalıcı yüksek stres (`s_(d−1)` zaten yüksek) ayrı raporlanır.
 
 ```math
-r_i(t) = alpha * delta_I_global(t)
-       + beta  * delta_I_zone_i(t)
-       - lambda_e * energy_i(t)
-       - lambda_p * penalty_i(t)
+L(p) = \min(C_{FN}\, p,\; C_{FP}\,(1-p))
 ```
 
-- `delta_I_global`: Ortak belief haritasındaki normalize edilmiş belirsizlik azalması.
-- `delta_I_zone_i`: Etmenin sorumluluk alanındaki bilgi kazanımı. İlk öneri: katkıyı hangi drone yaparsa yapsın, bölgenin başarısı sahibine fayda sağlar. Böylece yardım ve bedavacılık davranışları analiz edilebilir.
-- `energy_i`: Etmenin kendi hareket ve tarama maliyeti.
-- `penalty_i`: Onaylanmış görev hedefi, süre veya geçersiz eylem için tanımlı ceza. Güvenli dönüş gibi sert kısıtları yalnız cezaya bırakma.
-- Ortak bilgi kazanımı bir adımda bir kez hesaplanır; iki drone'un eşzamanlı ölçümleri aynı belirsizlik azalmasını iki kez üretmez. Aynı ortak ödül bileşeni iki drone'un hedefinde bulunabilir.
-- Ölçekleri normalize et. Her bileşeni ayrı logla. Başlangıçta ağırlıklar öneri olarak sunulur; kullanıcı onayından sonra config'e yazılır.
+```math
+r_i(t) = \alpha\, G(t) + \beta\, G_i(t) - \lambda\, E_i(t)
+```
 
-Tam iş birlikçi kontrol deneyinde **tek bir ortak ödül** kullanılacak: ortak bilgi kazanımı eksi toplam enerji ve ortak görev maliyetleri, iki drone'a da aynı şekilde verilecek. Yalnızca `alpha` değerini büyütmek, bireysel enerji maliyeti varlığında otomatik olarak tam iş birlikçi oyun yaratmaz.
+- `G`: ortak tahmin haritasında bütün hücrelerin `L(p)` toplamındaki önce − sonra farkı. `G_i`: aynı farkın `i`'nin bölgesindeki kısmı, katkıyı hangi drone yaparsa yapsın. `E_i`: kendi hareket, ölçüm, bekleme ve mod değiştirme maliyeti.
+- `G = G_A + G_B` olduğundan bir hücredeki kazanç bölge sahibi için `α + β`, diğeri için `α` ile ağırlıklanır. Bu kasıtlı bir teşvik tasarımıdır, bilginin iki kez üretilmesi değildir. `G` ile `G_i` aynı birimde tutulur, ayrı ayrı normalize edilmez.
+- Aynı adımdaki iki drone'un ölçümleri önce birleştirilir, ortak kazanç **bir kez** hesaplanır.
+- Beklenen kazanç negatif olmaz, fakat **gerçekleşen** fark negatif olabilir (ölçüm belirsizliği artıran yönde sonuçlanabilir). Tek yönlü kırpma yapılmaz.
+- İleti göndermek, çağrı kabul etmek, sınır geçmek ve bir anomaliyi tekrar görmek için otomatik bonus yoktur.
+- Güvenli dönüş ve zorunlu tarama cezaya bırakılmaz, sert kısıttır (T03).
+- Her bileşen ayrı loglanır; ağırlıklar kullanıcı onayından sonra config'e yazılır.
 
-Gerçek sağlık haritası tespit doğruluğu ve harita hatası hesaplarında **değerlendirme** için kullanılır. Ölçüm güveninin haksız büyümesini (ör. tekrar tekrar aynı hücreyi ölçerek ödül toplama) engellemek için bilgi kazanımının doygunluğu ve belirsizlik kalibrasyonu test edilir.
+**Kontrol ödülü (eski 0.1 ödülü):** `G` yerine normalize belirsizlik azalması. Kontrol olarak kalır, çünkü sabit gürültülü doğrusal Gauss güncellemesinde varyans kazancı ölçülen **değere** bağlı değildir. Aynı başlangıç varyansı ve aynı geometri, sıradan ve endişe verici ölçümde aynı ödülü verir.
+
+**Tam ortak kontrol:** İki drone da aynı tek ödülü alır: `G − λ (E_A + E_B)`. Yalnızca `α` değerini büyütmek, bireysel enerji maliyeti varken tam iş birlikçi oyun yaratmaz.
+
+**Takım ölçütü (ödülden ayrı):** `W` = önlenen **gerçek** hata maliyeti − enerji birim maliyeti × (E_A + E_B). Gerçek etiketle, yalnız değerlendirmede hesaplanır.
+
+### B'nin yardım kararı
+
+Yardım planı, B'nin kendi **en iyi uygulanabilir alternatifiyle** karşılaştırılır:
+
+```math
+\Delta U_B = \alpha\,\Delta G + \beta\,\Delta G_B - \lambda\,\Delta E_B
+```
+
+Δ, "yardım planı − en iyi alternatif plan" farkıdır. Fırsat kaybı bu farkın içindedir, ayrıca bir kez daha düşülmez. T06'da elle doğrulanacak üç örnek (α = β = 0,5; λ = 1; enerji birim maliyeti 1; ΔE_A = 0; gerçek ve tahmini risk farkı bu örnekte eşit varsayılır; ΔG = ΔG_A + ΔG_B):
+
+| Senaryo | ΔG_A | ΔG_B | ΔE_B | ΔU_A | ΔU_B | ΔW | Yorum |
+|---|---:|---:|---:|---:|---:|---:|---|
+| S1 | +8 | −1 | 1 | +7,5 | +2 | +6 | Yardım hem B'ye hem takıma yarar |
+| S2 | +6 | −3 | 1 | +4,5 | −1 | +2 | Takıma yarar, B kaybeder |
+| S3 | +2 | −3 | 1 | +0,5 | −3 | −2 | B'ye ve takıma zarar verir |
+
+S2 ve S3'te ΔU_A ile ΔU_B ters işaretlidir; bireysel tercih ayrışması ayrıca raporlanır. S3, A'nın istediği bir yardımın takım için kötü olabileceğini gösterir.
 
 ### Algoritma notu
 
-Orijinal MAPPO, iş birlikçi çok etmenli deneylerdeki PPO yaklaşımını inceler. Bu proje ayrı getiriler, actor'lar ve centralized value critic'ler kullanan **general-sum MAPPO varyantıdır**; kendiliğinden Nash dengesi garantisi iddia edilmez. Her actor kendi avantaj tahmini ile PPO clipped objective üzerinden güncellenir. Her critic ilgili etmenin iskonto edilmiş getirisini tahmin eder.
+Orijinal MAPPO, iş birlikçi çok etmenli deneylerdeki PPO yaklaşımını inceler. Bu proje ayrı getiriler, actor'lar ve centralized value critic'ler kullanan **general-sum MAPPO varyantıdır** (ayrı getirili CTDE-PPO); Nash dengesi veya optimum iddia edilmez. Her actor kendi avantaj tahmini ile PPO clipped objective üzerinden güncellenir. Her critic ilgili etmenin iskonto edilmiş getirisini tahmin eder.
 
 ---
 
@@ -143,10 +195,12 @@ agriswarm/
 ├── src/agriswarm/
 │   ├── env/
 │   │   ├── field.py          # sentetik gizli sağlık haritası
-│   │   ├── sensor.py         # ölçüm ve belief güncellemesi
-│   │   ├── drone.py          # hareket, batarya, süre
-│   │   ├── observation.py   # actor/critic bilgi ayrımı
-│   │   ├── reward.py         # bileşenler ve teşvik
+│   │   ├── scenario.py       # tarihler arası gizli durum ve geçmiş (T02b)
+│   │   ├── sensor.py         # ölçüm ve gözlem kaydı (T02a)
+│   │   ├── belief.py         # tahmin, yenilik, mekânsal aktarım (T02a–c)
+│   │   ├── drone.py          # hareket, zorunlu rota, ek bütçe
+│   │   ├── observation.py   # actor/critic bilgi ayrımı, mesajlar
+│   │   ├── reward.py         # karar riski, bileşenler ve teşvik
 │   │   └── environment.py   # multi-agent API
 │   ├── policies/
 │   │   ├── baselines.py
@@ -173,119 +227,157 @@ Bu başlangıç için önerilen modüler yapıdır. Her görevin gerektirdiği d
 
 ### Faz I — Ortamı kur (Önce algoritma değil, doğru oyun)
 
-#### [ ] T00 — Ortam kontrolü ve proje sözleşmesi
+#### [x] T00 — Ortam kontrolü ve proje sözleşmesi
 - **Sor:** Python/venv tercihi ve donanım durumu? Proje adı AgriSwarm olarak kalsın mı? Kütüphane tercihi PettingZoo/PyTorch uygun mu?
 - **Kod:** Mevcut dizini incele; gerekli minimum paket ve yapılandırmayı, README başlangıcını, karar/ilerleme günlüklerini hazırla.
 - **Doğrula:** Temiz import ve test çalıştırma; Git durumu; dosya yolları. Paket yüklemeye izin gerekip gerekmediğini açıkla.
 - **İnceleme:** Kullanıcıya proje yapısını göster, faz I onayı al.
+- **Durum:** Onaylandı (D-001, D-002, D-003).
 
-#### [ ] T01 — Sentetik tarla ve gerçek sağlık haritası
+#### [x] T01 — Sentetik tarla ve gerçek sağlık haritası
 - **Sor:** Grid ölçüsü ve hücre boyutu? Stres bölgesi sayısı/şiddeti? İki sorumluluk bölgesi nasıl ayrılmalı?
 - **Kod:** Seed kontrollü mekânsal stres kümeleri ve bölge maskesi üret; debug ve deney config'ine ayır.
 - **Doğrula:** Aynı seed aynı haritayı, farklı seed farklı haritaları üretsin; değer aralığı ve etmen bölgesi maskeleri geçerli olsun.
 - **İnceleme:** Örnek PNG/terminal çıktısı; ilk bitki sağlık haritasının mantığını anlat.
+- **Durum:** Onaylandı (D-004, D-006, D-007). Sonraki görevler bu üreticinin aynı seed çıktısını değiştirmez.
 
-#### [ ] T02 — Multispektral sensör ve belief map
-- **Sor:** İlk model tek sentetik stres indeksi mi, NDVI/NDRE proxy'leri mi? Survey ve Inspection footprint, gürültü ve ölçüm doğruluğu nasıl farklılaşsın?
-- **Kod:** Gizli sağlık haritasından gürültülü ölçüm üret; ölçümlerle tahmin/belirsizlik güncelle. Başlangıçta basit, açıklanabilir precision update uygun.
-- **Doğrula:** Ölçüm dışında gizli bilgi sızmasın; daha hassas modun varyansı daha düşük; tekrarlı ölçümde bilgi kazanımı azalsın; seed tekrar üretilebilir olsun.
-- **İnceleme:** Aynı hücrede iki modun ölçüm örneklerini, tahmin/belirsizlik grafiğini göster. Bu modelin fiziksel kalibrasyon olmadığını belirt.
+#### [ ] T02 — Ölçüm, geçmiş beklentisi ve sürpriz (ana görev)
 
-#### [ ] T03 — Drone hareketi, batarya ve güvenlik
-- **Sor:** Başlangıç konumları/üsler? Eylem ve zaman modeli (sabit timestep + maliyet mi)? Batarya rezervi ve çarpışma çözüm kuralı?
-- **Kod:** N/S/E/W, Survey, Inspection, Wait, Return gibi ayrık eylemleri yapılandır. Dönüş kuralı, sınırlar ve batarya maliyetini açıkça tanımla; eşzamanlı hareket çakışmalarını belirlenmiş kuralla çöz.
-- **Doğrula:** Grid dışına çıkılmaz; batarya maliyeti doğru; maskeler tutarlı; izinli hareket güvenli dönüş rezervini ihlal etmez; eşzamanlı eylem testi geçer.
-- **İnceleme:** Basit elle verilmiş rota ve adım bazlı batarya tablosu göster.
+T02 üç alt göreve ayrılmıştır. Her biri ayrı sorulur, uygulanır, incelenir ve onaylanır; ana görev ancak üçü de onaylanınca tamamlanır. Aşağıdaki teknik tercihler **onay bekleyen önerilerdir**.
 
-#### [ ] T04 — Local observation ve iletişim
-- **Sor:** Drone'lar ölçüm/tarama bilgisini anlık mı, gecikmeli mi, hiç mi paylaşsın? Diğer etmenin hangi bilgilerini görebilsin? Yerel pencere boyutu?
-- **Kod:** Actor gözlemi, merkezi eğitim state'i, mesaj/harita paylaşım kuralları ve normalizasyonu ayrıştır. İlk öneri: sınırlı mesaj + yerel belief, global critic girdisi ayrı.
-- **Doğrula:** Tensor boyutları sabit; gizli harita actor girdisine sızmıyor; aynı izinli gözlemlere sahip iki farklı gizli gerçeklik eş actor girdisi üretiyor.
-- **İnceleme:** Tek episode adımındaki iki drone observation ve merkezi state örneğini kıyasla.
+##### [ ] T02a — Bugünkü ölçüm ve temel belief
+- **Sor (en çok üç karar):**
+  1. *Ölçüm modeli.* Öneri: tek sentetik stres indeksi; ayak izindeki **her hücre ayrı** ve bağımsız gürültüyle ölçülür, gözlem [0, 1]'e kırpılmaz. Alternatif: ayak izi ortalamasını veren tek ölçüm. İkisi karıştırılmaz; bir ortalama, birçok bağımsız gözlem gibi işlenmez. Kırpma, Gauss gürültü varsayımını uçlarda bozar.
+  2. *Mod farkı.* Öneri: Survey 3 × 3 hücre, σ = 0,15; Inspection 1 × 1 hücre, σ = 0,05. Bu değerlerde ayak izi başına toplam hassasiyet eşittir (9/0,15² = 1/0,05² = 400), dolayısıyla modlardan biri ham hassasiyetle baştan kazanmaz. Alternatif: Survey 5 × 5 (deney rotası yaklaşık 475 adıma iner, debug bölgesine tam bölünmez). Alt irtifanın doğruluk ve maliyet farkı simülasyon varsayımıdır.
+  3. *Geçmişsiz başlangıç.* Öneri: bütün hücrelerde aynı ortalama ve varyans; eğitim/değerlendirme dışında ayrılmış bir seed kümesinden bir kez hesaplanıp config'e yazılır. Alternatif: elle seçilmiş geniş öncül.
+- **Kod (en az):** Üç ayrı sorumluluk: sensör (gizli haritadan ölçüm), gözlem kaydı (ölçüm kimliği, `d`, `t`, drone, mod, hücre, değer, R), belief güncellemesi (yalnız kayıttan). Bağımsız hücrelerde ters varyans ağırlıklı güncelleme: `P⁺ = 1/(1/P + 1/R)`, `μ⁺ = P⁺(μ/P + y/R)`. Tahmin, varyans, son ölçüm zamanı, ölçüm sayısı ve bugünkü doğrudan kapsama maskesi ayrı tutulur. Gürültü, çekim sırasından değil ölçüm kimliğinden türetilir (T14'teki eşleştirilmiş kollar buna dayanır).
+- **Doğrula:** Aynı seed ile aynı sonuç; iki modda ayak izi (kenar dahil) ve ampirik gürültü; elle doğrulanabilir posterior (μ = 0,2, P = 0,04, R = 0,04, y = 0,6 → μ⁺ = 0,4, P⁺ = 0,02; bağımsız ikinci y = 0,6 → μ ≈ 0,467, P ≈ 0,0133); bağımsız tekrarlarda azalan varyans kazancı (0,02 → 0,0067); aynı ölçüm kimliği tekrarında sıfır ek bilgi; belief güncellemesi gizli haritaya erişmez.
+- **İnceleme (somut çıktı):** Aynı hücrede iki modun ölçüm örnekleri; gizli harita, tahmin, varyans ve kapsama maskesinin yan yana PNG'si. Fiziksel kalibrasyon olmadığı belirtilir.
+
+##### [ ] T02b — Önceki uçuşlardan bugünün tahmini
+- **Sor (en çok üç karar):**
+  1. *Geçmiş uzunluğu.* Öneri: 3 geçmiş uçuş + bugün, 7 gün aralık; bazı parsellerde eksik uçuş veya eksik hücre. Alternatif: tek geçmiş uçuş.
+  2. *Senaryo karışımı.* Öneri: kalıcı yüksek stres, olağan gelişim eğilimi, yeni yerel kötüleşme, iyileşme, ölçüm paraziti ve eksik geçmiş; oranlar config'de, senaryo türü gizli. Alternatif: önce yalnız kalıcı + yeni kötüleşme.
+  3. *Başlangıç tahmini.* Öneri: zaman aralığına göre belirsizliği artan filtre, `μ0 = m`, `P0 = V + q·Δd`. Son gözlem yöntemi karşılaştırma olarak kalır. Alternatif: eğilim terimli filtre.
+- **Kod (en az):** `generate_field` değiştirilmeden, onu kalıcı taban olarak kullanan ayrı senaryo katmanı. Yeni bileşenler ayrı türetilmiş seed kullanır; tek günlü T01 çıktıları aynı kalır. Tarihler ilişkilidir: her tarih bağımsız tarla olarak çekilmez ve bugünün doğru haritası gürültülenip geçmiş gibi verilmez. Geçmiş, T02a sensörüyle o tarihin gizli haritasından üretilip kaydedilir. İlk karşılaştırmada bütün politikalar aynı kayıtlı geçmişten başlar.
+- **Doğrula:** Gelecekteki veriyi (bugün dahil) değiştirmek `μ0` ve `P0`'ı değiştirmez; aynı bugünkü değer farklı geçmişte farklı sapma verir; eksik geçmişte geniş belirsizliğe dönülür; önceki günlerin gözlemi bugünkü kapsama maskesini açmaz; T01 testleri ve aynı seed çıktıları değişmez; gizli etiket, küme parametresi, merkez ve gelecek ölçümler hiçbir gözlem kanalında yoktur; eğitim/test bölünmesi parsel kimliğiyle yapılır, aynı parselin örtüşen tarih pencereleri paylaşılmaz.
+- **İnceleme (somut çıktı):** Her senaryo türünden bir parselde tarih şeridi: gizli haritalar (debug), geçmiş ölçümler, `μ0`, `√P0` ve bugünkü gerçek değişim.
+
+##### [ ] T02c — Şaşırtıcı ölçüm ve henüz görülmeyen komşular
+- **Sor (en çok üç karar):**
+  1. *Sürpriz ölçüsü.* Öneri: güncellemeden **önce** hesaplanan işaretli standart yenilik. Karar hedefi kötüleşme (pozitif yön); mutlak sapma ayrı bir hedeftir. Alternatif: mutlak sapma.
+  2. *Mekânsal model.* Öneri: değişim alanı `w` üzerinde, hücre başına en yakın sınırlı sayıda (ör. 16) ölçümle koşullayan **yaklaşık** yerel Gauss modeli; bağımsız hücre modeli kontrol. Alternatif: yalnız doğrudan komşulara açıkça yaklaşık ağırlıklı aktarım.
+  3. *İlişki yapısı.* Öneri: önce yönsüz, kısa ilişki uzunluğu (ör. 2 hücre); sıraya paralel/dik farklı uzunluk ayrı deneme. Alternatif: baştan yönlü model.
+- **Model önerisi:** Tek skaler doğrusal ölçümde
+
+```math
+z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
+```
+
+  Dondurulan günlük beklentiye göre bugünkü sapma ise `y − μ0` ve `P0` ile ayrıca saklanır; yoksa ilk ölçüm tahmini kaydırdıktan sonra asıl değişim görünmez olur. `z` bir hastalık olasılığı değildir. Mekânsal ilişki yalnız **değişime** uygulanır: günlük beklentiden sapmaların öncül kovaryansı `q·Δd·ρ(uzaklık) + V` (V köşegen; aynı hücrenin tekrar ölçümleri `V`'yi paylaşır). Böylece köşegen `P0` olarak kalır, `ρ` birim matris olunca bağımsız hücre modeli geri gelir ve `w`'nin posterior'u T06'daki `p = P(w > δ)` için doğrudan kullanılır. İdari A/B sınırı bu ilişkide agronomik sınır sayılmaz.
+- **Kod (en az):** Yenilik hesabı ve yerel aktarım ayrı fonksiyonlar. Komşu tahmini ve varyansı değişebilir; doğrudan ölçüm sayısı ve kapsama maskesi değişemez. 4.800 × 4.800 yoğun matrisin her adımda tersi alınmaz (yalnız saklanması bile float64 ile yaklaşık 184 MB'dir); küçük yerel sistemler çözülür.
+- **Doğrula:** Sıfır ilişkide T02a sonucu; gürültü arttıkça azalan etki; uzak veya ilgisiz sırada zayıf etki; geçmişi benzer iki noktanın ters yönlerde değişmesinde doğrudan ölçümlerin baskın kalması; saf sensör hatasında yanlış çağrı oranının ölçülmesi; debug gridinde yerel modelin yoğun çözümle farkının raporlanması; A/B sınırının iki yanında aynı davranış.
+- **İnceleme (somut çıktı):** Tek örnekte sırayla: önceki tarihler, bugünkü ilk tahmin, ölçüm, `z`, yeni tahmin, belirsizlik ve doğrudan taranan alan. Kalıcı seviye, güne göre değişim, sonraki ölçümdeki sürpriz ve belirsizlik ayrı panellerde.
+
+#### [ ] T03 — Drone hareketi, zorunlu rota ve ek bütçe
+- **Sor:** Üs konumları ve şerit yönü? Eylem/zaman modeli ve maliyetler (hareket, bekleme, mod değiştirme, inceleme)? Rezerv ve çakışma çözüm kuralı?
+- **Kod:** N/S/E/W, Survey, Inspection, Wait, Return ayrık eylemleri. Enerji dört parçadır: doğrulanmış Survey rotası, üsse dönüş, dokunulmaz rezerv, **serbest ek bütçe**. Zaman için aynı ayrım yapılır. İlave eyleme ancak sonrasında kalan zorunlu şeritleri tamamlayıp dönen uygulanabilir bir rota gösterilebiliyorsa izin verilir; yalnızca üsse uzaklık yeterli değildir. İlk sürümde sapmanın ardından **aynı rota noktasına dönüş** basit bir yeterli koşuldur. Çakışma çözümünün maliyeti (ör. zorunlu bekleme) izin hesabına dahildir ve çözümden sonra uygulanabilirlik yeniden kontrol edilir.
+- **Doğrula:** Grid dışına çıkılmaz; maliyetler elle hesapla aynı; serbest bütçe sıfır ve ek maliyet pozitifken sapma mümkün değil; izinli her eylemden sonra yedek plan gerçekten yürütülebilir; çakışma sonrası da öyle; iki drone yalnız yedek planla bölgesini tam tarayıp döner.
+- **İnceleme:** Yedek rota, bir sapma ve geri dönüş; adım bazlı dört parçalı enerji/zaman tablosu. D-004'ün episode uzunluğu koşulu burada yeniden değerlendirilir.
+
+**Kapsama sözleşmesi:** İlk hedef, her bölgenin **sorumlu drone tarafından bugünkü doğrudan Survey ile** tamamen taranması ve iki drone'un da dönmesidir. Diğer drone'un incelemesi sahibin kalan tarama borcunu otomatik silmez. Görev devri sonraki varyanttır. Başarı, plana uygunlukla değil yürütme sonunda gerçekten kapsanan hücrelerle kaydedilir.
+
+#### [ ] T04 — Local observation ve yardım protokolü
+- **Sor:** Mesaj içeriği ve gecikmesi? Ham gözlem paylaşılsın mı? Yerel pencere boyutu?
+- **Kod:** Actor gözlemi, merkezi eğitim state'i, merkezi değerlendirme haritası ve mesaj kuralları ayrı. Asgari mesaj: olay kimliği, konum, zaman, yönlü sapma, güven, geçerlilik süresi. Öneri: `t` adımında üretilen ölçüm ve çağrı en erken `t+1` kararında görünür. Özet çağrı bağımsız sensör ölçümü sayılmaz ve belief'e ölçüm gibi işlenmez; ham gözlem paylaşılacaksa ölçüm kimliğiyle tekilleştirilir.
+- **Karar ayrımı:** A için yerinde inceleme ve çağrı gönderme **ayrı** kararlardır. B üç seçenekten birini seçer: planını sürdürmek, yakınındayken daha sonra bakmak, hemen yardıma gitmek. B'nin adayları aynı noktaya kilitlenmez: kümenin olası sınırı, belirsiz bir komşu veya kendi bölgesinde yayılımı sınayacak bir nokta. B'nin katkısı, A'nın merkez incelemesinin tekrarından ve B'nin olağan Survey'inden **fazla** ne öğrenildiğiyle ölçülür; olağan rota ile beklenen örtüşme düşülür.
+- **Zamanlama varsayımı:** Uçuş sırasında konumla eşlenmiş hızlı bir ön değerlendirme vardır. Sonuç ancak inişten sonra üretiliyorsa çağrıyı bir sonraki sortiye erteleyen **ayrı varyant** tanımlanır. Simülasyon gerçek uçuş veya hastalık tanısı gibi sunulmaz.
+- **Doğrula:** Tensor boyutları sabit; aynı izinli gözlemlere sahip iki farklı gizli gerçeklik eş actor girdisi üretir; bir adımın kararında o adım sonundaki ölçüm yoktur; mesaj kesilince diğer drone'un yerel haritası kendiliğinden değişmez; süresi dolan çağrı düşer; aynı ölçüm iki yoldan gelince bir kez sayılır; değerlendirme haritası actor girdisinde yoktur.
+- **İnceleme:** Çağrı öncesi, sırası ve sonrası için iki drone'un gözlemi ile merkezi state karşılaştırması.
 
 #### [ ] T05 — Multi-agent ortam API'si
-- **Sor:** Görev bitişi: maksimum adım, hedef belirsizlik/kapsama eşiği veya iki drone'un dönüşü? Bataryası biten drone'un episode davranışı?
-- **Kod:** `reset(seed)`, eşzamanlı `step(actions)`, observations, rewards, terminations, truncations, infos ve state arayüzlerini kur. Bu görevde ödül için açıkça etiketlenmiş geçici bileşen kullanılabilir.
-- **Doğrula:** Seçilen API'nin uygunluk testleri (PettingZoo ise parallel API testleri), deterministic replay, terminal/truncation ayrımı ve geçersiz eylem durumları.
+- **Sor:** Bitiş kuralı (öneri: iki drone da döndüğünde terminal, süre dolunca truncation)? Dönmüş drone'un davranışı?
+- **Kod:** `reset(seed)`, eşzamanlı `step(actions)`, observations, rewards, terminations, truncations, infos ve state arayüzleri. Bu görevde ödül için açıkça etiketlenmiş geçici bileşen kullanılabilir. `infos` gizli bilgi taşımaz.
+- **Doğrula:** PettingZoo parallel API testleri, deterministic replay, terminal/truncation ayrımı, maskeler, geçersiz eylem ve çakışma durumları; yedek planla tam kapsama ve dönüş.
 - **İnceleme:** İki drone ile 10 adımlık okunabilir terminal rollout.
 
 ### Faz II — Teşvikleri ve simülasyonu görünür yap
 
-#### [ ] T06 — General-sum ödül fonksiyonu
-- **Sor:** Ortak/bölgesel bilgi kazancı ağırlıkları? Bireysel enerji ve görev cezası ölçekleri? Yardım katkısını bölge sahibi mi, ölçümü yapan mı almalı?
-- **Kod:** Ödül fonksiyonunu merkezi ortamdan ayrı, saf ve test edilebilir biçimde yaz; bireysel ve ortak ödül modları tanımla.
-- **Doğrula:** Elle hesaplanabilir bir örnek; r_A ≠ r_B olabilsin ve toplam ödül sabit olmak zorunda olmasın; tekrarlı taramada azalan kazanç; çifte sayım yok.
-- **İnceleme:** A'nın B'ye yardım ettiği/etmediği iki kısa senaryoda ödül bileşenlerini göster.
+#### [ ] T06 — Karar riski ve general-sum ödül
+- **Sor:** Olay eşiği `δ` ve `C_FN`/`C_FP` oranı? `α`, `β`, `λ` başlangıç değerleri? Eğitim sinyali gerçekleşen risk farkı mı (öneri), belirsizlik azalması mı (kontrol)?
+- **Kod:** §2'deki `p`, `L(p)`, `G`, `G_i`, `E_i`, `ΔU_i` ve `W` tanımlarını ortamdan ayrı, saf ve test edilebilir fonksiyonlar olarak yaz. `p`, iki tarihin belirsizliğini ve aralarındaki ilişkiyi hesaba katar; bugünkü ve önceki tahminin varyansları bağımsızmış gibi toplanmaz (T02c'deki `w` posterior'u bunu sağlar). Genel toplamlı, tam ortak ve eski belirsizlik ödülü ayrı modlardır. Merkezi değerlendiricinin bilgi seti §2'deki tanımla sabittir.
+- **Doğrula:** S1–S3 tablosu birebir; r_A ≠ r_B olabilir; eşzamanlı ölçümde ortak kazanç bir kez sayılır; `G = G_A + G_B`; negatif gerçekleşen fark korunur; aynı varyans, farklı değer örneğinde kontrol ödülü eşit, risk ödülü farklı; tam ortak modda ödüller eşit; aktör girdisinde ödül veya maske üzerinden sızıntı yok; ödül kodu gerçek etikete erişmez.
+- **İnceleme:** S1–S3'te bileşenler, ΔU_A/ΔU_B ayrışması ve ΔW.
 
-#### [ ] T07 — Random ve sabit rota baseline'ları
-- **Sor:** Sabit rota nasıl oluşturulsun (lawnmower/paralel şerit)? Baseline'lar hangi izinli bilgileri kullansın?
-- **Kod:** Maskeli random ve sabit rota politikalarını tamamla; ortak başlangıç koşullarında çalıştır.
-- **Doğrula:** Aynı seed/config; yasak eylemler engellenir; episode hatasız biter; metrikler kaydedilir.
-- **İnceleme:** İki baseline'ın rota ve batarya karşılaştırması. Bu henüz MARL sonucu değildir.
+#### [ ] T07 — Random, sabit şerit ve varyans odaklı baseline'lar
+- **Sor:** Şerit yönü ve başlangıcı (T03'teki yedek rota ile aynı mı)? Baseline'lar hangi izinli bilgileri kullansın?
+- **Kod:** Maskeli random, sabit şerit (ek bütçe kullanılmaz) ve ek bütçeyi en yüksek varyansa harcayan politika. Hepsi aynı zorunlu kapsama ve dönüş kısıtına tabidir.
+- **Doğrula:** Aynı seed/config; yasak eylemler engellenir; episode hatasız biter; tam kapsama ve dönüş gerçekleşen hücrelerle kaydedilir.
+- **İnceleme:** Rota, kapsama ve ek bütçe karşılaştırması. Bu henüz MARL sonucu değildir.
 
 #### [ ] T08 — İzlenebilir görev animasyonu (ilk demo)
 - **Sor:** Önce terminal/Matplotlib animasyonu mu, HTML replay mi? Hangi bilgi katmanları gösterilsin?
-- **Kod:** Oynatma sırasında gizli gerçek harita (debug), iki drone'un keşfettiği harita, belirsizlik, rotalar, batarya, mod ve ödül bileşenlerini ayrı görselleştir. Baseline replay'i dosyadan oynat.
-- **Doğrula:** Replay aynı kaydedilmiş episode'u yeniden canlandırsın; gizli harita yalnız gözlemci/debug katmanında.
+- **Kod:** Gizli gerçek harita (debug), iki drone'un yerel haritası, belirsizlik, rotalar, batarya, mod ve ödül bileşenleri. Olay kaydı: çağrı, alınma, karar, önerilen hedef, asıl rota, sapma, kalan ek bütçe. Çağrı alanları önce elle yazılmış bir senaryoyla doğrulanır. **İlk demonstrasyon öğrenme gerektirmez.**
+- **Doğrula:** Replay aynı kaydedilmiş episode'u yeniden canlandırır; gizli harita yalnız gözlemci/debug katmanındadır; çağrı ile alınma arasındaki gecikme görünür.
 - **İnceleme:** Kullanıcıya ilk çalışır demo ve görsel kontrol için onay noktası sun.
 
-#### [ ] T09 — Belirsizlik odaklı sezgisel politika
-- **Sor:** Skor yalnız beklenen bilgi kazanımı mı, mesafe/enerji ve bölgesel öncelik de olsun mu? Hangi mod seçim kuralı?
-- **Kod:** İzinli belief üzerinden greedy information-gain/energy politikası; gerekiyorsa çakışmayı azaltan açık görev paylaşımı kuralı.
-- **Doğrula:** Gizli haritaya erişmesin; aynı seed ve görev bütçesiyle T07 karşılaştırması.
-- **İnceleme:** Sezgisel politikanın karar hesabını adım bazında anlat.
+#### [ ] T09 — Eşik ve beklenen karar değeri politikaları
+- **Sor:** Eşik politikasının `z` değeri ve komşuluğu? Aday hedef kümesi ve planlama ufku?
+- **Kod:** (a) Eşik aşılınca komşuları tarayan basit kural; bilinçli bir sabit-eşik karşılaştırmasıdır. (b) Maliyete duyarlı beklenen karar değeri: ölçüm öncesi riskten olası ölçümler sonrası **beklenen** riski çıkarır, planlı Survey'in zaten sağlayacağı bilgiyi düşer, kalan değeri maliyetle karşılaştırır. B için aynı politika yardımı kendi en iyi uygulanabilir alternatifiyle `ΔU_B` üzerinden değerlendirir. Doğrusal Gauss modelde gelecekteki tahmin ortalamasının dağılımı kapalı biçimde bilindiğinden hücre başına tek boyutlu sayısal integral yeterlidir.
+- **Doğrula:** Gizli haritaya erişmez; beklenen kazanç sayısal hata payı içinde negatif değildir; S1–S3 benzeri durumlarda beklenen kararı verir; planlı Survey'in hemen göreceği hücreye ek değer yazmaz; aynı seed ve bütçeyle T07 karşılaştırması.
+- **İnceleme:** Bir çağrının kabul, bir çağrının ret hesabı adım adım. Onay verilirse §5'teki 2 × 2 matrisin küçük pilotu burada koşulabilir; pilot diye etiketlenir ve T14 protokolünün yerine geçmez.
 
 ### Faz III — MARL'yi küçük parçalarla inşa et
 
 #### [ ] T10 — Actor/critic ağları ve model sözleşmesi
 - **Sor:** MLP ile mi başlayalım, harita için CNN gerekli mi? Actor'lar ayrı ağlar mı? Critic'ler ayrı mı, iki çıkışlı ortak omurga mı?
-- **Kod:** Actor logits + geçerli eylem maskesi; her etmenin kendi ödülünü tahmin eden centralized critic. İlk öneri: ayrı, küçük MLP'ler; daha sonra paylaşımlı ağ ablasyonu.
-- **Doğrula:** Batch/tensor boyutu, maskelenmiş olasılık, value çıktısı, finite değer/gradient; execution sadece actor ile çalışabilsin.
+- **Kod:** Actor girdisi: yerel belief penceresi, dondurulmuş beklentiden sapma, kalan zorunlu rota ve ek bütçe, ulaşmış mesajlar ve **mesaj maskesi**. Çıktı: logits + geçerli eylem maskesi. Critic girdisi: iki yerel gözlem ve izinli merkezi state; her etmenin kendi getirisini tahmin eder. İlk aşamada A'nın bildirimi otomatik ve sınırlıdır, yalnız yardım ve inceleme kararları öğrenilir. İlk öneri: ayrı, küçük MLP'ler; paylaşımlı ağ sonraki ablasyon.
+- **Doğrula:** Batch/tensor boyutu, maskelenmiş olasılık, mesaj yokken girdinin tanımlı kalması, value çıktısı, finite değer/gradient; execution sadece actor ile çalışır.
 - **İnceleme:** Ağ şeması, parametre sayısı ve tek forward-pass çıktısı.
 
 #### [ ] T11 — Rollout buffer, GAE ve PPO
 - **Sor:** GAE (`gamma`, `lambda`), rollout uzunluğu, clipping, entropy ve value loss ağırlıkları için başlangıç değerleri?
-- **Kod:** Etmen kimliği korunarak observation/action/reward/log-prob/value/mask/done sakla. Etmene özgü GAE ve PPO policy + value update yaz.
-- **Doğrula:** Küçük elle hesaplanmış return/GAE örneği; gerçek terminal ile time-limit truncation bootstrap ayrımı; clipped objective; log-prob oranı ve gradient testleri; maskeler rollout ve update'te tutarlı.
+- **Kod:** Etmen kimliği korunarak observation/action/reward/log-prob/value/eylem maskesi/mesaj maskesi/done sakla. Etmene özgü GAE ve PPO policy + value update yaz.
+- **Doğrula:** Küçük elle hesaplanmış return/GAE örneği (iki etmen için **ayrı** getiri); gerçek terminal ile time-limit truncation bootstrap ayrımı; clipped objective; log-prob oranı ve gradient testleri; maskeler rollout ve update'te tutarlı.
 - **İnceleme:** Merkezileştirilmiş critic ile yerel actor güncellemesini ve tensor akışını formüllerle açıkla.
 
 #### [ ] T12 — Training loop ve ilk smoke run
-- **Sor:** İlk deney CPU mu GPU mu? Kısa smoke eğitim bütçesi ve checkpoint sıklığı? Loglama yöntemi?
-- **Kod:** Seed, config, rollout, optimizer, checkpoint ve log döngüsü; her agent reward bileşenleri ayrı kaydedilir.
+- **Sor:** Kısa CPU smoke eğitim bütçesi ve checkpoint sıklığı? Loglama yöntemi?
+- **Kod:** Seed, config, rollout, optimizer, checkpoint ve log döngüsü; her agent'ın ödül bileşenleri ile çağrı/karar olayları ayrı kaydedilir.
 - **Doğrula:** Birkaç kısa rollout/update tamamlanır; loss/gradient finite; checkpoint yükleme ve actor-only replay çalışır. Uzun eğitime geçilmez.
-- **İnceleme:** Gerçek smoke run logları. Birkaç update'in başarısını öğrenme kanıtı olarak sunma.
+- **İnceleme:** Gerçek smoke run logları ve ölçülen adım/saniye (T14 bütçesinin girdisi). Birkaç update'in başarısını öğrenme kanıtı olarak sunma.
 
-#### [ ] T13 — IPPO ve tamamen ortak ödüllü MAPPO kontrolleri
-- **Sor:** Karşılaştırma için ağ boyutu ve bütçe nasıl eşitlensin? Genel toplamlı ve team reward deneyleri için config'ler nasıl ayrıştırılsın?
-- **Kod:** Aynı ortam ve PPO altyapısında IPPO local critic seçeneği ve tam ortak ödüllü MAPPO kontrolü; general-sum CTDE mevcut kalır.
-- **Doğrula:** IPPO critic global state'i kullanmaz; team reward iki etmen için gerçekten eşit; etmene özgü getiri değerlendirmeleri ayrıştırılmış.
+#### [ ] T13 — IPPO, tam ortak ödül ve talep kararı kontrolleri
+- **Sor:** Karşılaştırma için ağ boyutu ve bütçe nasıl eşitlensin? Haberleşme sınırı mı, dikkat maliyeti mi? Config'ler nasıl ayrıştırılsın?
+- **Kod:** Aynı ortam ve PPO altyapısında IPPO local critic seçeneği ve tam ortak ödüllü MAPPO kontrolü; ayrı getirili CTDE-PPO mevcut kalır. İletişim ücretsiz ve sınırsızsa sürekli bildirim rasyonel olabilir. Bu yüzden A'nın talep kararı ancak B'nin kararı ayrı incelendikten sonra ve gerçekçi bir haberleşme sınırı veya dikkat maliyeti altında öğrenilir.
+- **Doğrula:** IPPO critic global state'i kullanmaz; tam ortak ödül iki etmen için gerçekten eşit ve aynı `G` ile toplam maliyete dayanır; etmene özgü getiriler ayrışır; talep ve kabul istatistikleri ayrı raporlanır.
 - **İnceleme:** Algoritma farklarının tablo ve küçük smoke run ile açıklaması.
 
 ### Faz IV — Bilimsel deney ve sonuç analizi
 
 #### [ ] T14 — Deney protokolünü dondur
-- **Sor:** Eğitim seed sayısı, held-out haritalar ve sensor-noise seviyeleri? Teşvik sweep değerleri? Adil sample bütçesi?
-- **Kod:** Deney manifesti, sabit değerlendirme seed'leri, config snapshot, ortak sistem/etmen metrikleri ve görselleştirme komutları. Kısa eğitim koşullarını debug'dan ayır.
-- **Doğrula:** Train/validation/test haritaları ayrı; karşılaştırma için aynı held-out senaryolar, aynı çevre adım bütçesi ve aynı metrik tanımı; loglar tekrarlanabilir.
-- **İnceleme:** Kullanıcı uzun koşunun planını ve kaynak maliyetini onaylar. İlk smoke değerlendirmelerinden sonra protokolü güncellemek gerekirse bunu açıkça kaydet.
+- **Sor:** Seed sayısı ve held-out parsel/tarih kümesi? Tek değişkenli kontrollerin değerleri ve sırası? CPU bütçesi ve adil örnek bütçesi?
+- **Kod:** Deney manifesti, sabit değerlendirme senaryoları, config snapshot, ortak metrikler. Karar anından dallanan **eşleştirilmiş kollar**: aynı durum kaydından A'nın merkez incelemesi sabit tutulur; bir kolda B yardım eder, diğerinde kendi fırsatını izler. Gürültü uçuş, hücre, zaman, sensör ve ölçüm kimliğiyle eşlenir, rastgele sayı tüketim sırasına bağlanmaz.
+- **Doğrula:** Train/validation/test parselleri ayrı, tarih pencereleri örtüşmez; bütün yöntemler aynı dış etiketle ölçülür; aynı çevre adım bütçesi; iki kolda aynı kimlikli ölçüm aynı gürültüyü alır; uygulanamaz yardımlar gönüllü ret sayılmaz.
+- **İnceleme:** Kullanıcı uzun koşunun planını ve kaynak maliyetini onaylar. Protokol sonradan güncellenirse bu açıkça kaydedilir.
 
 #### [ ] T15 — Kontrollü eğitim, değerlendirme ve ablasyonlar
-- **Sor:** Hangi deney önce koşulsun? Uzun koşu süre/GPU bütçesi? Hangi başarısızlık eşiğinde duralım?
-- **Kod:** Onaylanan çalıştırmaları yürüt; gerçek metriklerle karşılaştırma grafikleri ve seed bazlı sonuç tabloları üret.
-- **Doğrula:** Başarılı ve başarısız koşular kayıtlı, checkpoint/config/seed ile izlenebilir; dağılımlar raporlanır; sonuç yoksa hipotez doğrulanmış denmez.
-- **İnceleme:** Kullanıcı ile öğrenme eğrileri, başarısızlık davranışları, teşvik dengesi ve sınırlamaları yorumla. Gerekirse bağımsız, küçük revizyon görevi ekle.
+- **Sor:** §5'teki fazlardan hangisi koşulsun? Süre/CPU bütçesi? Hangi başarısızlık eşiğinde duralım?
+- **Kod:** Önce öğrenmesiz 2 × 2 matris ve çağrı kolları, sonra onaylanan eğitimler; gerçek metriklerle grafik ve seed bazlı tablolar.
+- **Doğrula:** Başarılı ve başarısız koşular kayıtlı, checkpoint/config/seed ile izlenebilir; eşlenmiş farklar ve dağılımlar raporlanır; sonuç yoksa hipotez doğrulanmış denmez.
+- **İnceleme:** Farkın kaynağı (geçmiş, mekânsal aktarım, bilgi, yardım), başarısızlık davranışları, teşvik dengesi ve sınırlamalar. Gerekirse bağımsız, küçük revizyon görevi ekle.
 
 ### Faz V — Portföy ve yeniden üretilebilirlik
 
 #### [ ] T16 — Replay ve araştırma dashboard'u
-- **Sor:** Yerel araştırma arayüzü mü, tek HTML demo mu? Hangi algoritmalar yan yana olsun? Görsel estetik?
-- **Kod:** Gerçek çalıştırma çıktılarıyla görev replay'i, harita katmanları, rota, batarya, mod seçimi, policy olasılıkları, ödül bileşenleri ve karşılaştırma.
+- **Sor:** Yerel araştırma arayüzü mü, tek HTML demo mu? Hangi politikalar yan yana olsun? Görsel estetik?
+- **Kod:** Gerçek çalıştırma çıktılarıyla görev replay'i, harita katmanları, çağrı/kabul zaman çizgisi, ek bütçe, policy olasılıkları, ödül bileşenleri. **Aynı bulguya farklı maliyetlerle verilen farklı kararlar** ve başarısız örnekler yan yana; talep ve kabul olasılığının beklenen fayda, mesafe ve alternatif maliyete göre değişimi.
 - **Doğrula:** Replay sonuçları loglarla aynı; örnek animasyonlar ve gerçek deney sonuçları açıkça etiketli; çalıştırma hataları raporlanır.
 - **İnceleme:** Kullanıcı görsel demo ve metrikleri onaylar.
 
 #### [ ] T17 — GitHub araştırma paketi ve LinkedIn hikâyesi
-- **Sor:** Repo adı/açıklaması, lisans, paylaşılacak dosyalar ve LinkedIn dili? GitHub paylaşımı kamuya açık mı, özel mi?
-- **Kod:** README (problem, matematiksel model, mimari, kurulum, train/eval/replay komutları, doğrulanmış sonuçlar, sınırlamalar), küçük demo medyası, config'ler, testler ve kaynakça. Büyük çıktıları ve gizli bilgileri dışarıda bırak; bağımlılık/lisans uyumluluğunu kontrol et.
+- **Sor:** Repo açıklaması, lisans, paylaşılacak dosyalar ve LinkedIn dili? GitHub paylaşımı kamuya açık mı, özel mi?
+- **Kod:** README (problem, matematiksel model, mimari, kurulum, train/eval/replay komutları, doğrulanmış sonuçlar, **başarısız örnekler ve geçerlilik sınırları**), küçük demo medyası, config'ler, testler ve kaynakça. Tek bir evrensel alarm eşiği bulunduğu ima edilmez. Büyük çıktıları ve gizli bilgileri dışarıda bırak; bağımlılık/lisans uyumluluğunu kontrol et.
 - **Doğrula:** Temiz kurulum yönergesiyle smoke run ve test; Markdown ve bağlantılar; sonuçlar gerçek çıktı ile uyumlu.
 - **İnceleme:** Kullanıcı GitHub push/yayın ve LinkedIn paylaşım taslağını ayrı ayrı onaylar. Açık onay olmadan commit/push veya paylaşım yapma.
 
@@ -293,43 +385,76 @@ Bu başlangıç için önerilen modüler yapıdır. Her görevin gerektirdiği d
 
 ## 5. Deney matrisi (T14'te kesinleştirilecek)
 
+Bütün deneylerde zorunlu tarama, dönüş, sensör, senaryo ve ek bütçe aynıdır; görev devri kapalıdır. Sonuçlar bütün yöntemler için aynı dış etiketle ölçülür.
+
+### 5.1 Öğrenmesiz ilk deney: 2 × 2 matris (H4)
+
+Aynı beklenen karar değeri politikası (B2c), yalnız iki bileşen değişir:
+
+| ID | Geçmiş | Uçuş içi mekânsal aktarım |
+|---|---|---|
+| M00 | Yok | Yok |
+| M10 | Var | Yok |
+| M01 | Yok | Var |
+| M11 | Var | Var |
+
+Geçmişsiz kollar da aynı `w > δ` olay tanımını kullanır; bilinmeyen `s_(d−1)` nüfus öncülüyle (ortalama ve geniş varyans) temsil edilir.
+
+### 5.2 Çağrı kolları (H5)
+
+| ID | Kol | Ayırdığı etki |
+|---|---|---|
+| Ç0 | Çağrısız | Referans |
+| Ç1 | Yalnız bilgi aktarımı; yardım eylemi kapalı | Bilginin kendi değeri |
+| Ç2 | Her uygulanabilir çağrıya zorunlu yardım | Koşulsuz yardımın değeri |
+| Ç3 | Gönüllü yardım | Seçici kabulün değeri |
+| D1 | Karar anından dallanan eşleştirilmiş kollar (T14) | Tek bir yardımın nedensel farkı |
+
+**Tek değişkenli kontroller:** ortak/bölgesel ağırlık, ek bütçe, sınıra uzaklık, rakip inceleme fırsatı, mesaj gecikmesi. Önce sezgisel politikayla; her kombinasyon baştan MARL ile eğitilmez.
+
+### 5.3 Politika ve öğrenme karşılaştırmaları
+
 | ID | Politika | Critic | Ödül | Amaç |
 |---|---|---|---|---|
 | B0 | Maskeli random | Yok | Metrik amaçlı | Asgari kontrol |
-| B1 | Sabit rota | Yok | Metrik amaçlı | Geleneksel tarama |
-| B2 | Belief-based heuristic | Yok | Metrik amaçlı | Öğrenmesiz aktif algılama |
-| L1 | IPPO | Local | Bireysel/general-sum | Bağımsız öğrenme kontrolü |
+| B1 | Sabit şerit (yedek plan) | Yok | Metrik amaçlı | Geleneksel tarama |
+| B2a | Varyans odaklı | Yok | Metrik amaçlı | Belirsizlik temelli aktif algılama |
+| B2b | Eşik sonrası komşu tarama | Yok | Metrik amaçlı | Sabit eşik kuralı |
+| B2c | Beklenen karar değeri | Yok | Metrik amaçlı | Öğrenmesiz ana karşılaştırma |
+| L1 | IPPO | Local | Ortak + bölgesel | Bağımsız öğrenme kontrolü (H1) |
 | L2 | MAPPO | Centralized | Tam ortak | İş birlikçi kontrol |
-| L3 | General-sum MAPPO | Centralized, etmene özgü | Ortak + bireysel | Ana yöntem |
-| A1 | L3 | Aynı | Teşvik ağırlığı sweep | H2 |
-| A2 | L3 | Aynı | Aynı | Adaptif modların kapatılması (H3) |
+| L3 | Ayrı getirili CTDE-PPO | Centralized, etmene özgü | Ortak + bölgesel | Ana yöntem |
+| A1 | L3 | Aynı | `α`/`β` sweep | H2 |
+| A2 | L3 | Aynı | Aynı; adaptif mod seçimi kapalı | H3 |
+| A3 | L3 | Aynı | Eski belirsizlik azalması ödülü | Ödül kontrolü |
 
-**Önerilen teşvik ablasyonu:** Ortak/bölgesel bilgi bileşenlerinin ağırlıklarını, toplam ölçeği karşılaştırılabilir tutarak düşük/orta/yüksek ortak fayda senaryolarında değiştir. Bireysel enerji ağırlığını ayrı deneyde incele. Sweep sayısı eğitim bütçesine göre onaylanır.
+**Teşvik ablasyonu:** `α` ve `β`, toplam ölçek karşılaştırılabilir kalacak biçimde düşük/orta/yüksek ortak fayda senaryolarında değiştirilir. `λ` ayrı deneyde incelenir. Sweep sayısı eğitim bütçesine göre onaylanır.
 
-**Sensör ve genelleme:** Eğitimde görülmeyen hotspot haritaları, farklı ölçüm gürültüsü, farklı başlangıç bataryaları. Rüzgâr benzeri maliyet değişimi veya iletişim gecikmesi daha sonra tek değişkenli stres testi olarak eklenebilir.
+**Fazlandırma (CPU):** (1) M00–M11; (2) Ç0–Ç3 ve D1; (3) tek değişkenli kontroller, B2c ile; (4) L1, L2, L3; (5) kaynak uygunsa A1–A3 ve öğrenilen talep kararı. Her faz ayrı onay ister. İlk smoke run bilimsel karşılaştırma sayılmaz.
 
-**Minimal ilk araştırma koşusu:** B1, B2, L1, L2, L3; ardından kaynak uygunsa B0 ve ablasyonlar. İlk smoke run'u bilimsel karşılaştırma sayma.
+**Genelleme:** Eğitimde görülmeyen parsel/tarih, farklı ölçüm gürültüsü ve farklı ek bütçe. Rüzgâr benzeri maliyet değişimi daha sonra tek değişkenli stres testi olarak eklenebilir.
 
-**Tekrarlanabilirlik:** Seed'ler önceden seçilir; örneğin 3 seed pilot, nihai koşular için bütçe elverirse 5–10 bağımsız eğitim seed'i. Ortalama, dağılım ve belirsizlik raporlanır. RL koşuları aynı çevre etkileşim bütçesiyle karşılaştırılır; aynı held-out haritalar ve görev kısıtları kullanılır.
+**Tekrarlanabilirlik:** Seed'ler önceden seçilir; örneğin 3 seed pilot, nihai koşular için bütçe elverirse 5–10 bağımsız eğitim seed'i. Yöntemler aynı senaryolarda eşlenir; eşlenmiş farkın dağılımı ve belirsizliği raporlanır. RL koşuları aynı çevre etkileşim bütçesiyle karşılaştırılır.
 
 ---
 
 ## 6. Başarı metrikleri
 
+Metrikler öncelik sırasındadır. İlk grup sağlanmadan diğerleri başarı sayılmaz.
+
 | Grup | Metrik | Açıklama |
 |---|---|---|
-| Sağlık | Stress recall / precision / yanlış alarm | Simülatör ground truth ve dondurulmuş karar eşiği; görülmemiş hücreleri nasıl değerlendireceğini önceden tanımla. |
-| Harita | MAE/RMSE ve kalibrasyon | Harita hatasını gözlemlenmiş ve tüm alan için ayrı raporla; görülmemiş hücrelerde prior kullan. |
-| Bilgi | Toplam belirsizlik azalması | Ortak belief üzerinden, çifte sayım olmadan. |
-| Görev | Kapsama, bölgesel başarı, dönüş | Her drone ve tüm arazi için; güvenli dönüş başarısı ayrı. |
-| Enerji | Toplam/bireysel tüketim, bilgi/enerji | Tüketim birimi ve model varsayımı açık olmalı. |
-| İş birliği | Diğer bölgeye yardım ve doğrulanabilir katkı | Bölge sınırını geçmek tek başına başarılı yardım sayılmaz. |
-| Verim | Mükerrer tarama ve görev adımı | Yararlı detaylı incelemeyi gereksiz tekrardan ayır. |
-| Öğrenme | Return, loss, entropy, KL, clip fraction | Eğitim göstergeleri, görev performansının yerine geçmez. |
+| 1. Görev | Sahibi tarafından doğrudan kapsama, güvenli dönüş | Yürütme sonunda gerçekten kapsanan hücreler; her drone ve tüm arazi için. |
+| 2. Olay | Kaçırılan yeni kötüleşme, yanlış alarm, ortak hata maliyeti | Dış etiket `w > δ`, sabit `C_FN`/`C_FP`. Kalıcı yüksek stres ayrı satırda. |
+| 2. Olay | `p` kalibrasyonu | Güvenilirlik eğrisi/Brier skoru; doğrudan ölçülen ve ölçülmeyen hücreler ayrı. |
+| 2. Olay | Yama sınırı başarısı | D-007 nedeniyle nominal merkez değil, gerçekleşen olay alanı kullanılır (warp ve doku merkezi kaydırır). |
+| 3. Harita | MAE/RMSE, toplam belirsizlik azalması | Gözlemlenmiş ve tüm alan ayrı; ortak haritada çifte sayım yok. |
+| 3. Maliyet | Toplam/bireysel enerji, ek bütçe kullanımı, gecikme | Tüketim birimi ve model varsayımı açık olmalı. |
+| 4. Yardım | Çağrı, uygulanabilir çağrı, kabul, fiili inceleme | Dört sayı ayrı; uygulanamaz yardım gönüllü ret değildir. |
+| 4. Yardım | Gereksiz tekrar, B'nin bölgesel kaybı, takımın ek kazancı | Sınır geçmek tek başına yardım başarısı değildir. ΔU_A/ΔU_B ayrışması ve `ΔW` ayrı. |
+| 5. Öğrenme | Return, loss, entropy, KL, clip fraction | Eğitim göstergeleri, görev performansının yerine geçmez. |
 
-Ödül yapıları farklı modellerde aynı olmayabilir. **Model karşılaştırmasının ana metrikleri ortak, ödülden bağımsız görev metrikleri olmalıdır.** Episode return'u sadece aynı ödül tanımı içinde doğrudan kıyasla.
-
-Marjinal bilgi kazanımı ve bölge katkısı gibi metriklerin tanımını T06/T14 sırasında matematiksel olarak sabitle. Sadece ortalama performansı değil, seed/senaryo bazlı değişkenliği ve güvenlik ihlallerini de göster.
+Ödül yapıları farklı modellerde aynı olmayabilir. **Model karşılaştırmasının ana metrikleri ortak, ödülden bağımsız görev metrikleri olmalıdır.** Episode return'u sadece aynı ödül tanımı içinde doğrudan kıyasla. Olay, yardım ve bölge kaybı metriklerinin matematiksel tanımını T06/T14 sırasında sabitle. Sadece ortalamayı değil, seed/senaryo bazlı değişkenliği ve güvenlik ihlallerini de göster.
 
 ---
 
@@ -377,10 +502,10 @@ Marjinal bilgi kazanımı ve bölge katkısı gibi metriklerin tanımını T06/T
 
 ## 8. Hedef komut arayüzü (henüz uygulanmadı)
 
-Her komut ilgili görevde geliştirildikten sonra gerçek örneklerle README'ye girer. Aşağıdakiler hedef sözleşmedir; şu an çalıştıkları iddiası yoktur.
+Her komut ilgili görevde geliştirildikten sonra gerçek örneklerle README'ye girer. Kurulum ve pytest dışındakiler hedef sözleşmedir; şu an çalıştıkları iddiası yoktur.
 
 ```bash
-# Kurulum (T00 ile kesinleşecek)
+# Kurulum (T00'da doğrulandı; Windows komutları README'de)
 python -m venv .venv
 python -m pip install -e ".[dev]"
 
@@ -401,19 +526,21 @@ python -m agriswarm.evaluate --config configs/experiment.yaml --policy gs_mappo 
 python -m agriswarm.visualization --episode <episode.json>
 ```
 
-Not: Venv etkinleştirme komutu işletim sistemine göre değişir; kesin komut T00'da seçilir. Placeholder yollar gerçek çalıştırma çıktısı ile değiştirilmelidir.
+Not: Venv etkinleştirme komutu işletim sistemine göre değişir; bu depodaki kesin komutlar README'dedir. Placeholder yollar gerçek çalıştırma çıktısı ile değiştirilmelidir.
 
 ---
 
-## 9. İlk oturuma hazır soru seti
+## 9. Sıradaki oturuma hazır soru seti
 
-T00'da kullanıcıya yalnızca şu üç kararı sor:
+T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003 ile kapandı; T01 kararları D-004, D-006 ve D-007'dir. Bunlar yeniden sorulmaz.
 
-1. **Teknoloji:** Python + NumPy + PyTorch + PettingZoo ve başlangıçta Matplotlib tabanlı simülasyon uygun mu, yoksa farklı bir geliştirme ekosistemi mi tercih ediyorsun?
-2. **Uygulama ortamı:** Hangi işletim sisteminde ve hangi Python/CPU/GPU donanımıyla çalışacağız? Mevcut bir Git deposu varsa onu koruyalım mı, yeni repo mu açalım?
-3. **İsim:** AgriSwarm kalsın mı, başka bir araştırma projesi adı mı seçelim?
+İlk eksik görev **T02a**'dır. Kullanıcıya yalnızca şu üç kararı sor:
 
-Ardından **bekle**. T01'in grid ve stres haritası kararları T00 tamamlanmadan sorulmaz; tüm parametreleri ilk turda toplama.
+1. **Ölçüm modeli:** Tek stres indeksi ve ayak izindeki her hücrenin ayrı ölçülmesi uygun mu (öneri), yoksa ayak izi ortalamasını veren tek ölçüm mü?
+2. **Mod farkı:** Survey 3 × 3, σ = 0,15 ve Inspection 1 × 1, σ = 0,05 uygun mu (öneri), yoksa Survey 5 × 5 mi?
+3. **Geçmişsiz başlangıç:** Ortalama ve varyans ayrılmış bir seed kümesinden mi hesaplansın (öneri), yoksa elle geniş bir öncül mü seçilsin?
+
+Ardından **bekle**. T02b ve sonrasının kararları T02a onaylanmadan sorulmaz; tüm parametreleri tek turda toplama.
 
 ---
 
@@ -423,6 +550,60 @@ Ardından **bekle**. T01'in grid ve stres haritası kararları T00 tamamlanmadan
 - MAPPO resmi referans kodu: https://github.com/marlbenchmark/on-policy — uygulama karşılaştırması için; projeye kod alınması gerekirse lisans ve atıf koşulları kontrol edilir.
 - PettingZoo: https://pettingzoo.farama.org/ — çok etmenli ortam arayüzü için resmi dokümantasyon; kullanılan sürümle uyumluluk kurulum sırasında kontrol edilir.
 
-**Bilimsel şeffaflık:** Bu projedeki tarımsal ortam ve sensörler başlangıçta sentetiktir. Bitki stresi doğrudan hastalık türünü belirlemez; NDVI/NDRE benzeri indeksler stres için dolaylı vekil olabilir. Gerçek drone uçuşu, multispektral kamera kalibrasyonu ve saha doğrulaması yapılmadıkça gerçek dünyada aynı başarının elde edileceği söylenmez. MAPPO yaklaşımı genel toplamlı oyuna uyarlanacaktır; özgün katkı ve performans iddiaları deney sonuçlarına göre değerlendirilir.
+### İlişkili çalışmalar ve örtüşen fikirler
 
-**Son hedef:** Sadece hareket eden iki drone göstermek değil; hangi ilkelere göre hareket eden iki etmenin, hangi koşullarda iş birliğini öğrendiğini ölçülebilir, tekrarlanabilir ve görsel olarak açıklanabilir biçimde ortaya koymak.
+Künyeler DOI kayıtlarından, içerik notları özetlerden alınmıştır; tam metin okuması ilgili görevde yapılır.
+
+- Low, Gordon, Dolan ve Khosla (2007), *Adaptive Sampling for Multi-Robot Wide-Area Exploration*, https://doi.org/10.1109/ROBOT.2007.363077 — Robot ekibini sıcak noktalara yönlendiren uyarlanabilir küme örneklemesi. Örtüşme: ilginç gözlem sonrası komşuları örnekleme (B2b).
+- Sadat, Wawerla ve Vaughan (2014), *Recursive Non-Uniform Coverage of Unknown Terrains for UAVs*, https://doi.org/10.1109/IROS.2014.6942790 — Kümelenmiş ilgi alanları için düzgün olmayan kapsama; şerit taramayla karşılaştırma. Örtüşme: kaba tarama ve seçici ayrıntı. Fark: burada tam Survey zorunludur, yalnız ek bütçe seçilir.
+- Albani, Nardi ve Trianni (2017), *Field Coverage and Weed Mapping by UAV Swarms*, özellikle §II-C, https://doi.org/10.1109/IROS.2017.8206296 — Diğer İHA'lardan gelen bilginin hareketi yönlendirdiği merkezsiz tarama. Örtüşme: bulguyla diğer drone'u bir bölgeye çekme. **§II-C'nin tam metni bu revizyonda okunamadı; ayrıntılı karşılaştırma T04 öncesinde yapılacak.**
+- de Bruin, Ballari ve Bregt (2012), *Where and When Should Sensors Move? Sampling Using the Expected Value of Information*, https://doi.org/10.3390/s121216274 — Ölçüm yerini beklenen yanlış sınıflandırma maliyetine ve taşıma maliyetine göre seçme. Örtüşme: `L(p)` ve beklenen karar değeri (T06, B2c) bu fikrin devamıdır.
+- Carbone vd. (2022), *Monitoring and Mapping of Crop Fields with UAV Swarms Based on Information Gain*, https://doi.org/10.1007/978-3-030-92790-5_24 — Beklenen bilgi kazancıyla hedef seçen ve diğer İHA'ların olası hedeflerini hesaba katan tarla haritalama. Örtüşme: B2a ve gereksiz tekrarın azaltılması.
+- Westheider, Rückin ve Popović (2023), *Multi-UAV Adaptive Path Planning Using Deep Reinforcement Learning*, https://doi.org/10.1109/IROS55552.2023.10342516 — Karşı-olgusal katkıyla iş birlikçi çoklu İHA öğrenmesi. Örtüşme: öğrenilen uyarlanabilir izleme. Fark: burada ayrı getiriler ve yardımı reddetme seçeneği incelenir.
+- Kailas, Deolasee, Luo, Kim ve Sycara (2025), *Integrating Multi-Robot Adaptive Sampling and Informative Path Planning for Spatiotemporal Natural Environment Prediction*, https://doi.org/10.1109/ICRA55743.2025.11128099 — Uzay-zaman tahmini, yol uzunluğu kısıtı ve eşler arası iletişim. Örtüşme: zamansal tahminle örnekleme kararını bağlama (T02b, T02c).
+- Ahmad vd. (2026), *DTSM: A UAV-Based Framework for Temporal Rice Stress Detection and Growth Analysis*, https://doi.org/10.1016/j.atech.2026.102141 — Çok tarihli İHA görüntülerinde stres değişimi ve kalıcılığı. Örtüşme: yeni değişim ile kalıcı stresin ayrılması. Uçuş içi karar veya çoklu drone yardımı özetin konusu değildir.
+
+**Katkı ifadesi:** Temel tarama, komşu örnekleme, diğer drone'u çağırma ve zaman serisi kullanımı tek başına yeni değildir. Karşılaştırmalı deneyle sınanacak hipotez şudur: zorunlu tarama garanti altındayken, geçmişe göre sürprizin değeri ile yardım edenin alternatif maliyetini birlikte hesaba katan **gönüllü** yardım, sabit eşik ve zorunlu yardım kurallarından belirli koşullarda daha iyidir. Bu koşulların dışında fark olmaması da geçerli bir sonuçtur.
+
+**Bilimsel şeffaflık:** Bu projedeki tarımsal ortam, geçmiş uçuşlar ve sensörler sentetiktir. Bitki stresi doğrudan hastalık türünü belirlemez; NDVI/NDRE benzeri indeksler stres için dolaylı vekil olabilir. Gerçek drone uçuşu, multispektral kamera kalibrasyonu ve saha doğrulaması yapılmadıkça gerçek dünyada aynı başarının elde edileceği söylenmez. MAPPO yaklaşımı genel toplamlı oyuna uyarlanacaktır; özgün katkı ve performans iddiaları deney sonuçlarına göre değerlendirilir.
+
+**Son hedef:** Sadece hareket eden iki drone göstermek ya da tek bir evrensel alarm eşiği bulmak değil; talep ve kabul olasılıklarının beklenen fayda, mesafe ve alternatif maliyetle nasıl değiştiğini ölçülebilir, tekrarlanabilir ve görsel olarak açıklanabilir biçimde ortaya koymak.
+
+---
+
+## 11. Revizyon kaydı
+
+### 0.2 — 2026-12-27 — araştırma sorusu ve T02 sonrası tasarım
+
+**Kapsam:** Yalnızca bu dosya değişti. Kod, config, test ve karar günlüğü değişmedi; yeni karar onaylanmadı. Revizyon anında T00 ve T01 uygulanmış, test edilmiş ve onaylanmıştı (`docs/PROGRESS.md`); T02'ye ait kod yoktu. T02 ve sonrasındaki bütün teknik değerler öneridir.
+
+**Korunanlar:** §0 protokolü ve onay kapıları, T00–T17 kimlikleri, D-001–D-007, T01 üreticisi ve tek günlü tekrar üretilebilirlik, IPPO / tam ortak MAPPO / ayrı getirili CTDE-PPO karşılaştırması, mevcut kaynakça.
+
+| Konu | 0.1 | 0.2 |
+|---|---|---|
+| Ana soru | Teşvik ağırlığı iş birliğini nasıl etkiler? | Sürpriz gözlem hangi koşulda yardımı değerli kılar; ağırlıklar talep ve kabulü nasıl değiştirir? |
+| Tarama | Öğrenilen kapsama | Zorunlu şerit rota garanti; seçim yalnız ek bütçede |
+| Zaman | Tek gün | Kayıtlı geçmiş + bugünkü uçuş; öğrenme yalnız bugün |
+| Ödül | Belirsizlik azalması | Karar riski azalması; eskisi kontrol (A3) |
+| Deney gridi (tablo) | 40 × 30 önerisi | 80 × 60 (D-004) |
+| T02 | Tek görev | T02a, T02b, T02c |
+| İlk deney | B1, B2, L1–L3 | Öğrenmesiz 2 × 2, sonra çağrı kolları, sonra MARL |
+
+**Kimlik eşleşmesi:** H1 → H1 (ölçüt çağrı/yardım koordinasyonu). H2 → H2 (talep ve kabul eklendi). H3 → H3 (yalnız ek bütçe, ölçüt ortak hata maliyeti). H4 ve H5 yeni. B2 → B2a, B2b, B2c. B0, B1, L1–L3, A1, A2 aynı kimlikle sürer; M, Ç, D1 ve A3 yeni.
+
+**Henüz karara bağlanmayan varsayımlar** (onaylandıkça `docs/DECISIONS.md`'ye yeni D numarasıyla taşınır):
+
+| ID | Varsayım | Karar yeri |
+|---|---|---|
+| V1 | Hücre başına bağımsız ölçüm, kırpılmamış Gauss gürültüsü | T02a |
+| V2 | Survey 3 × 3 / σ 0,15; Inspection 1 × 1 / σ 0,05 | T02a |
+| V3 | Geçmişsiz başlangıç öncülü ayrılmış seed kümesinden | T02a |
+| V4 | 3 geçmiş uçuş, 7 gün aralık, altı senaryo türü, `q` | T02b |
+| V5 | Değişimde yerel Gauss modeli, ilişki uzunluğu, 16 ölçüm sınırı | T02c |
+| V6 | Aynı rota noktasına dönüş koşulu, maliyetler, rezerv, çakışma kuralı | T03 |
+| V7 | Bir adım mesaj gecikmesi; uçuş içi ön değerlendirme mümkün | T04 |
+| V8 | `δ`, `C_FN`, `C_FP`, `α`, `β`, `λ` | T06 |
+| V9 | Önce otomatik bildirim, sonra öğrenilen talep | T10/T13 |
+| V10 | 2 × 2 matrisin T09 sonrasında pilot koşulması | T09 |
+
+**Bilinen model riskleri:** Stres [0, 1] ile sınırlı ve yeni kötüleşme seyrek/sıçramalıdır; Gauss belief ikisini de yaklaşık temsil eder, bu yüzden `p` kalibrasyonu ayrı ölçülür. 48 ha'da zorunlu rota uzundur; episode uzunluğu T03'te, eğitim bütçesi T14'te D-004 koşuluyla birlikte yeniden değerlendirilir.
