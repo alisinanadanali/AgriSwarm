@@ -14,3 +14,15 @@ field:
   texture_scale_cells: 2.0      # GEÇİCİ VARSAYIM: debug grid için küçültüldü
   background_max: 0.10          # toprak kaynaklı arka plan üst sınırı
   background_scale_cells: 8.0
+
+sensor:                # simülasyon varsayımı; fiziksel kalibrasyon değildir
+  survey:              # geniş alan, kaba
+    footprint: 3       # kare ayak izi kenarı (hücre), her hücre ayrı ölçülür
+    sigma: 0.15        # gürültü standart sapması
+  inspection:          # dar alan, hassas
+    footprint: 1
+    sigma: 0.05
+
+belief:                # geçmişsiz öncül: scripts/compute_prior.py, ayrılmış seed 900000-900199
+  prior_mean: 0.1173
+  prior_var: 0.0229

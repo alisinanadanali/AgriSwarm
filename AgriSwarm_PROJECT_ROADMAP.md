@@ -93,7 +93,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Sağlık durumu | Normalize sentetik stres; 0 sağlıklı, 1 maksimum | Onaylı | T01 |
 | Stres deseni | Eliptik, çarpıtılmış (warp) ve dokulu yamalar | Onaylı (D-007; D-005'in yerine) | T01 |
 | Bölge | Sabit dikey sahiplik; sınır geçişi serbest | Onaylı (D-006) | T01 |
-| Kamera | Survey geniş/kaba, Inspection dar/hassas; hücre başına ayrı ölçüm | Öneri | T02a |
+| Kamera | Survey geniş/kaba, Inspection dar/hassas; hücre başına ayrı ölçüm | Onaylı (D-008, D-009) | T02a |
 | Geçmiş | Ayrı senaryo katmanı; tarih `d`, uçuş içi adım `t` | Öneri | T02b |
 | Sürpriz ve mekânsal aktarım | Güncelleme öncesi işaretli `z`; değişimde sınırlı komşuluk | Öneri | T02c |
 | Uçuş | Ayrık hareket + ölçüm; eşzamanlı karar | Öneri | T03 |
@@ -243,9 +243,9 @@ Bu başlangıç için önerilen modüler yapıdır. Her görevin gerektirdiği d
 
 #### [ ] T02 — Ölçüm, geçmiş beklentisi ve sürpriz (ana görev)
 
-T02 üç alt göreve ayrılmıştır. Her biri ayrı sorulur, uygulanır, incelenir ve onaylanır; ana görev ancak üçü de onaylanınca tamamlanır. Aşağıdaki teknik tercihler **onay bekleyen önerilerdir**.
+T02 üç alt göreve ayrılmıştır. Her biri ayrı sorulur, uygulanır, incelenir ve onaylanır; ana görev ancak üçü de onaylanınca tamamlanır. T02a onaylandı; T02b ve T02c'deki teknik tercihler **onay bekleyen önerilerdir**.
 
-##### [ ] T02a — Bugünkü ölçüm ve temel belief
+##### [x] T02a — Bugünkü ölçüm ve temel belief
 - **Sor (en çok üç karar):**
   1. *Ölçüm modeli.* Öneri: tek sentetik stres indeksi; ayak izindeki **her hücre ayrı** ve bağımsız gürültüyle ölçülür, gözlem [0, 1]'e kırpılmaz. Alternatif: ayak izi ortalamasını veren tek ölçüm. İkisi karıştırılmaz; bir ortalama, birçok bağımsız gözlem gibi işlenmez. Kırpma, Gauss gürültü varsayımını uçlarda bozar.
   2. *Mod farkı.* Öneri: Survey 3 × 3 hücre, σ = 0,15; Inspection 1 × 1 hücre, σ = 0,05. Bu değerlerde ayak izi başına toplam hassasiyet eşittir (9/0,15² = 1/0,05² = 400), dolayısıyla modlardan biri ham hassasiyetle baştan kazanmaz. Alternatif: Survey 5 × 5 (deney rotası yaklaşık 475 adıma iner, debug bölgesine tam bölünmez). Alt irtifanın doğruluk ve maliyet farkı simülasyon varsayımıdır.
@@ -253,6 +253,7 @@ T02 üç alt göreve ayrılmıştır. Her biri ayrı sorulur, uygulanır, incele
 - **Kod (en az):** Üç ayrı sorumluluk: sensör (gizli haritadan ölçüm), gözlem kaydı (ölçüm kimliği, `d`, `t`, drone, mod, hücre, değer, R), belief güncellemesi (yalnız kayıttan). Bağımsız hücrelerde ters varyans ağırlıklı güncelleme: `P⁺ = 1/(1/P + 1/R)`, `μ⁺ = P⁺(μ/P + y/R)`. Tahmin, varyans, son ölçüm zamanı, ölçüm sayısı ve bugünkü doğrudan kapsama maskesi ayrı tutulur. Gürültü, çekim sırasından değil ölçüm kimliğinden türetilir (T14'teki eşleştirilmiş kollar buna dayanır).
 - **Doğrula:** Aynı seed ile aynı sonuç; iki modda ayak izi (kenar dahil) ve ampirik gürültü; elle doğrulanabilir posterior (μ = 0,2, P = 0,04, R = 0,04, y = 0,6 → μ⁺ = 0,4, P⁺ = 0,02; bağımsız ikinci y = 0,6 → μ ≈ 0,467, P ≈ 0,0133); bağımsız tekrarlarda azalan varyans kazancı (0,02 → 0,0067); aynı ölçüm kimliği tekrarında sıfır ek bilgi; belief güncellemesi gizli haritaya erişmez.
 - **İnceleme (somut çıktı):** Aynı hücrede iki modun ölçüm örnekleri; gizli harita, tahmin, varyans ve kapsama maskesinin yan yana PNG'si. Fiziksel kalibrasyon olmadığı belirtilir.
+- **Durum:** Onaylandı (D-008, D-009, D-010).
 
 ##### [ ] T02b — Önceki uçuşlardan bugünün tahmini
 - **Sor (en çok üç karar):**
@@ -534,13 +535,9 @@ Not: Venv etkinleştirme komutu işletim sistemine göre değişir; bu depodaki 
 
 T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003 ile kapandı; T01 kararları D-004, D-006 ve D-007'dir. Bunlar yeniden sorulmaz.
 
-İlk eksik görev **T02a**'dır. Kullanıcıya yalnızca şu üç kararı sor:
+T02a kararları D-008, D-009 ve D-010 ile kapandı.
 
-1. **Ölçüm modeli:** Tek stres indeksi ve ayak izindeki her hücrenin ayrı ölçülmesi uygun mu (öneri), yoksa ayak izi ortalamasını veren tek ölçüm mü?
-2. **Mod farkı:** Survey 3 × 3, σ = 0,15 ve Inspection 1 × 1, σ = 0,05 uygun mu (öneri), yoksa Survey 5 × 5 mi?
-3. **Geçmişsiz başlangıç:** Ortalama ve varyans ayrılmış bir seed kümesinden mi hesaplansın (öneri), yoksa elle geniş bir öncül mü seçilsin?
-
-Ardından **bekle**. T02b ve sonrasının kararları T02a onaylanmadan sorulmaz; tüm parametreleri tek turda toplama.
+İlk eksik görev **T02b**'dir. Kullanıcıya yalnızca §4'teki T02b kararlarını sor: geçmiş uzunluğu, senaryo karışımı, başlangıç tahmini. Ardından **bekle**. T02c ve sonrasının kararları T02b onaylanmadan sorulmaz; tüm parametreleri tek turda toplama.
 
 ---
 
@@ -595,9 +592,9 @@ Künyeler DOI kayıtlarından, içerik notları özetlerden alınmıştır; tam 
 
 | ID | Varsayım | Karar yeri |
 |---|---|---|
-| V1 | Hücre başına bağımsız ölçüm, kırpılmamış Gauss gürültüsü | T02a |
-| V2 | Survey 3 × 3 / σ 0,15; Inspection 1 × 1 / σ 0,05 | T02a |
-| V3 | Geçmişsiz başlangıç öncülü ayrılmış seed kümesinden | T02a |
+| V1 | Hücre başına bağımsız ölçüm, kırpılmamış Gauss gürültüsü | T02a — onaylandı (D-008) |
+| V2 | Survey 3 × 3 / σ 0,15; Inspection 1 × 1 / σ 0,05 | T02a — onaylandı (D-009) |
+| V3 | Geçmişsiz başlangıç öncülü ayrılmış seed kümesinden | T02a — onaylandı (D-010) |
 | V4 | 3 geçmiş uçuş, 7 gün aralık, altı senaryo türü, `q` | T02b |
 | V5 | Değişimde yerel Gauss modeli, ilişki uzunluğu, 16 ölçüm sınırı | T02c |
 | V6 | Aynı rota noktasına dönüş koşulu, maliyetler, rezerv, çakışma kuralı | T03 |

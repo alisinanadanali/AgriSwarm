@@ -31,3 +31,20 @@
 - Açık sorunlar: D-007'deki bilinen sınırlamalar (a)–(c). Debug doku ölçeği (2 hücre) geçici varsayım.
 - Sıradaki görev: T02 — Multispektral sensör ve belief map
 - Kullanıcı onayı: Onaylandı (2026-12-27), commit + push
+
+## Yol haritası 0.2 revizyonu
+- Durum: Yalnız doküman; ayrıntı `AgriSwarm_PROJECT_ROADMAP.md` §11. T02, T02a–T02c olarak bölündü.
+
+## T02a — Bugünkü ölçüm ve temel belief
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-008, D-009, D-010
+- Değiştirilen dosyalar: `configs/debug.yaml`, `configs/experiment.yaml`, `src/agriswarm/env/sensor.py`, `src/agriswarm/env/belief.py`, `scripts/compute_prior.py`, `scripts/plot_belief.py`, `tests/test_sensor_belief.py`, `README.md`, `AgriSwarm_PROJECT_ROADMAP.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe scripts/compute_prior.py --config configs/experiment.yaml` (ve `debug.yaml`)
+  - `.venv/Scripts/python.exe -m pytest`
+  - `.venv/Scripts/python.exe scripts/plot_belief.py --config configs/experiment.yaml --seed 42` (ve `debug.yaml`)
+- Test sonucu (gerçek): 67 passed (28 T02a + 39 önceki)
+- Örnek çıktı (experiment, seed 42, üst yarı Survey + 20 Inspection): ölçülen hücrelerde MAE 0,0864 (yalnız öncül 0,1146); varyans 0,0277 → bir Survey 0,0124 → en düşük 0,00208. Tek örnektir, performans iddiası değildir.
+- Açık sorunlar: `covered` maskesi yalnız Survey ile açılır (T03 kapsama sözleşmesine uygun yorum); Inspection yalnız `count`'u artırır. Bölge sahipliği kontrolü T03'tedir.
+- Sıradaki görev: T02b — Önceki uçuşlardan bugünün tahmini
+- Kullanıcı onayı: Onaylandı (2026-12-27), commit + push

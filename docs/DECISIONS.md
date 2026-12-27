@@ -55,3 +55,27 @@
 - Gerekçe: Kullanıcı dairesel desenleri gerçekçi bulmadı. Seçenek 3 dairesellik hissini giderirken her yamanın merkezini ve belirgin tepe şiddetini korur; Inspection hedefleri ve hotspot metrikleri tanımlanabilir kalır. Seçenek 4 tepe şiddeti kontrolünü kaybettirir. Görsel karşılaştırma: aynı seed ile 5 seçenek (geçici taslak, scratchpad).
 - Etkilenen config/dosya: `configs/*.yaml`, `src/agriswarm/env/field.py`, `tests/test_field.py`, `scripts/plot_field.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: Önceki T01 örnek çıktıları (D-005 modeli) geçersizdir. Bilinen sınırlamalar: (a) kenara warp genliğinden yakın kümeler grid dışına kayabilir (300 seed'de 2353 kümeden 2'si); (b) doku tepe değerini peak × 1.35'e kadar çıkarabilir, 1'e kırpılır; (c) görünen tepe noktası warp nedeniyle kayıtlı merkezden kayar.
+
+### D-008 | 2026-12-27 | T02a
+- Karar: Ölçüm modeli
+- Kullanıcının seçimi: Tek sentetik stres indeksi. Ayak izindeki her hücre ayrı ve bağımsız Gauss gürültüsüyle ölçülür; gözlem [0, 1]'e kırpılmaz.
+- Alternatif: Ayak izi ortalamasını veren tek ölçüm
+- Gerekçe: Hücre başına ters varyans güncellemesi kesin ve elle doğrulanabilir kalır. Kırpma, Gauss gürültü varsayımını uçlarda bozardı.
+- Etkilenen config/dosya: `src/agriswarm/env/sensor.py`, `src/agriswarm/env/belief.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Gerçek kamerada aynı karedeki hatalar ilişkili olabilir; bağımsızlık iyimser bir varsayımdır. Ortalama ölçüm modeli istenirse güncelleme hücreler arası kovaryans gerektirir.
+
+### D-009 | 2026-12-27 | T02a
+- Karar: Survey / Inspection farkı
+- Kullanıcının seçimi: Survey 3×3 hücre, σ = 0,15; Inspection 1×1 hücre, σ = 0,05
+- Alternatif: Survey 5×5 (bölge rotası yaklaşık 797 yerine 475 hareket adımı; debug bölgesine tam bölünmez)
+- Gerekçe: Ayak izi başına toplam hassasiyet eşit (400), modlardan biri ham hassasiyetle baştan kazanmaz.
+- Etkilenen config/dosya: `configs/*.yaml` (`sensor`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Simülasyon varsayımıdır, kalibrasyon değildir. T03'te episode uzunluğu, T14'te CPU bütçesi yetersiz kalırsa 5×5 yeniden değerlendirilir.
+
+### D-010 | 2026-12-27 | T02a
+- Karar: Geçmişsiz başlangıç öncülü
+- Kullanıcının seçimi: Ayrılmış seed kümesinden (900000–900199) havuzlanmış hücre ortalaması ve varyansı. Deney: 0,1313 / 0,0277; debug: 0,1173 / 0,0229.
+- Alternatif: Elle seçilmiş geniş öncül
+- Gerekçe: Tekrar üretilebilir; değerlendirme haritalarından bilgi taşımaz.
+- Etkilenen config/dosya: `configs/*.yaml` (`belief`), `scripts/compute_prior.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Bu seed'ler eğitim, doğrulama ve testte kullanılmaz (T14). `field` ayarları veya T02b senaryo katmanı bugünkü dağılımı değiştirirse yeniden hesaplanır. Gerçek dağılım çarpıktır (çoğu hücre düşük, az hücre yüksek stres); Gauss öncül yaklaşıktır.

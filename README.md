@@ -6,7 +6,7 @@
 adaptif tarama kararlarını öğrenmesini general-sum stokastik oyun olarak modelleyen bir MARL
 (CTDE, MAPPO varyantı) projesi.
 
-> **Durum:** T01 — sentetik tarla/stres haritası. Henüz sensör, drone, politika veya eğitim kodu yoktur;
+> **Durum:** T02a — sentetik tarla, sensör ve temel belief haritası. Henüz drone, politika veya eğitim kodu yoktur;
 > herhangi bir sonuç iddiası bulunmaz. Ortam ve sensörler sentetiktir.
 
 Plan ve çalışma protokolü: [`AgriSwarm_PROJECT_ROADMAP.md`](AgriSwarm_PROJECT_ROADMAP.md) ·
@@ -39,5 +39,11 @@ Doğrulanmış tam sürümler `requirements-lock.txt` içindedir.
 ```
 
 PNG `outputs/` altına yazılır (git dışı). Harita simülatörün gizli gerçekliğidir; yalnızca debug/değerlendirme içindir.
+
+## Ölçüm ve belief haritasını görselleştirme (T02a)
+
+```powershell
+.venv\Scripts\python.exe scripts\plot_belief.py --config configs\experiment.yaml --seed 42
+```
 
 Diğer komutlar (`evaluate`, `train`, `visualization`) ilgili görevlerde uygulanıp doğrulandıkça buraya eklenecek.
