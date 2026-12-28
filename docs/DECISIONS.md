@@ -200,3 +200,27 @@
 - Gerekçe: Yarıçap 6, komşu aktarımının menzilidir (D-016); girdi boyutu iki ayarda aynıdır.
 - Etkilenen config/dosya: `src/agriswarm/env/observation.py`, `configs/*.yaml` (`window_radius`, `coarse_blocks`)
 - Geçerlilik / yeniden gözden geçirme koşulu: **Uygulama seçimleri:** pencerede 7, kaba özette 4 katman ve 21 sayısal alan vardır (toplam 1396 değer). Stres seviyesi değil değişim (`w`) verilir. Atlanan uçuş sayısı `n/(n+1)` ile sıkıştırılır. Merkezi harita critic'e tam çözünürlükte sunulur; küçültme T10'dadır. İlişki uzunluğu değişirse (D-016) yarıçap yeniden bakılır.
+
+### D-026 | 2026-12-28 | T05
+- Karar: Bitiş kuralı ve inmiş drone
+- Kullanıcının seçimi: Episode iki drone da inince ikisi için aynı anda biter. Erken inen yerde bekler, enerji harcamaz, ortak ödülden payını almayı sürdürür. Süre sınırı (truncation) yoktur
+- Alternatif: Her drone'un kendi indiği anda bitmesi
+- Gerekçe: Erken inen drone, diğerinin sonradan sağladığı ortak kazancı kaybetmez; yapay bir havada kalma teşviki doğmaz.
+- Etkilenen config/dosya: `src/agriswarm/env/parallel_env.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Yerde beklemenin eylemi RETURN'dür (tek geçerli eylem). T10/T11'de inmiş drone'un seçeneksiz adımları actor güncellemesine katılmamalıdır.
+
+### D-027 | 2026-12-28 | T05
+- Karar: Çağrı eylemi
+- Kullanıcının seçimi: Her adımda iki ayrı seçim: uçuş eylemi (8) ve çağrı (gönder / gönderme). Çağrı enerji ve adım harcamaz, ödül getirmez. Konusunu ortam seçer: son çekimde kötüleşme yönündeki en yüksek olay olasılıklı hücre; yoksa çağrı kapalıdır. Ayrı kabul eylemi yoktur
+- Alternatif: Bir adım harcayan 9. eylem
+- Gerekçe: Bedel yalnız taranmadan kalan yer olarak kalır; hem otomatik bildirimi (V9) hem öğrenilen çağrıyı destekler.
+- Etkilenen config/dosya: `src/agriswarm/env/parallel_env.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Uygulama ayrıntıları: kötüleşme yönü `w` ortalamasının pozitif olmasıdır, eşik yoktur; bir çekim için en fazla bir çağrı yapılır (aynı çağrıyı yineleyip ömrünü uzatmak engellenir); inmiş drone çağıramaz.
+
+### D-028 | 2026-12-28 | T05
+- Karar: Reset ve uçuş dizisi
+- Kullanıcının seçimi: `reset(seed)` yeni tarla ve 3 tam geçmiş uçuş; `reset()` aynı tarlanın bir sonraki uçuşu, tahmin ve eksikler taşınır
+- Alternatif: Her episode'da yeni tarla (başlangıçta hiç eksik olmaz)
+- Gerekçe: Sonu olmayan dizi (D-022) korunur, episode tek uçuş kalır (D-020).
+- Etkilenen config/dosya: `src/agriswarm/env/parallel_env.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Bir tarlada kaç uçuş yapılacağı T12'de sorulur. İlk reset seed ister; yarım uçuştan seed'siz geçilemez; uçulmamış uçuşta `reset()` aynı uçuşu verir.

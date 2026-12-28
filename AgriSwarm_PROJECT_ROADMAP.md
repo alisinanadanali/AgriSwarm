@@ -88,7 +88,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 |---|---|---|---|
 | İsim | AgriSwarm | Onaylı (D-003) | T00 |
 | Dil / ML | Python + NumPy + PyTorch (CPU) | Onaylı (D-001, D-002) | T00 |
-| Ortam arayüzü | PettingZoo Parallel API | Kısmen (D-001) | T05 |
+| Ortam arayüzü | PettingZoo Parallel API; ortak bitiş; uçuş eylemi + çağrı | Onaylı (D-001, D-026–D-028) | T05 |
 | Harita | 80 × 60 hücre, 10 m/hücre, 48 ha; debug 16 × 12 | Onaylı (D-004) | T01 |
 | Sağlık durumu | Normalize sentetik stres; 0 sağlıklı, 1 maksimum | Onaylı | T01 |
 | Stres deseni | Eliptik, çarpıtılmış (warp) ve dokulu yamalar | Onaylı (D-007; D-005'in yerine) | T01 |
@@ -317,11 +317,12 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **Uygulanan kapsam:** Bilgi ve mesaj katmanı. B'nin üç seçeneği ve A'nın ne zaman çağıracağı politika işidir (T09, T10/T13); çağrıyı sonraki sortiye erteleyen varyant yazılmadı.
 - **Durum:** Onaylandı (D-023–D-025).
 
-#### [ ] T05 — Multi-agent ortam API'si
-- **Sor:** Bitiş kuralı (öneri: iki drone da döndüğünde terminal, süre dolunca truncation)? Dönmüş drone'un davranışı?
+#### [x] T05 — Multi-agent ortam API'si
+- **Kararlar:** D-026 (bitiş ve inmiş drone), D-027 (çağrı eylemi), D-028 (reset ve uçuş dizisi).
 - **Kod:** `reset(seed)`, eşzamanlı `step(actions)`, observations, rewards, terminations, truncations, infos ve state arayüzleri. Bu görevde ödül için açıkça etiketlenmiş geçici bileşen kullanılabilir. `infos` gizli bilgi taşımaz.
 - **Doğrula:** PettingZoo parallel API testleri, deterministic replay, terminal/truncation ayrımı, maskeler, geçersiz eylem ve çakışma durumları; temel uçuşta tam kapsama ve dönüş.
 - **İnceleme:** İki drone ile 10 adımlık okunabilir terminal rollout.
+- **Durum:** Onaylandı (D-026–D-028).
 
 ### Faz II — Teşvikleri ve simülasyonu görünür yap
 
@@ -558,7 +559,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025 ile kapandı. İlk eksik görev **T05**'tir; yalnız §4'teki T05 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028 ile kapandı. İlk eksik görev **T06**'dır; yalnız §4'teki T06 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 

@@ -1,0 +1,261 @@
+"""T05: PettingZoo Parallel API ortamı."""
+
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pytest
+from pettingzoo.test import parallel_api_test
+
+from agriswarm.config import load_config
+from agriswarm.env.drone import LANDED, Action, follow, home_tasks
+from agriswarm.env.parallel_env import AGENTS, AgriSwarmEnv
+
+ROOT = Path(__file__).resolve().parents[1]
+RAWS = {n: load_config(ROOT / "configs" / f"{n}.yaml") for n in ("debug", "experiment")}
+A, B = AGENTS
+R, SV, IN, WT, S = Action.RETURN, Action.SURVEY, Action.INSPECT, Action.WAIT, Action.SOUTH
+
+
+def make(seed=1, name="debug"):
+    env = AgriSwarmEnv(RAWS[name])
+    env.reset(seed=seed)
+    return env
+
+
+def act(a, b, call_a=0, call_b=0):
+    return {A: np.array([a, call_a]), B: np.array([b, call_b])}
+
+
+def sample(rng, obs):
+    """Maskeye uyan rastgele eylem."""
+    return {a: np.array([rng.choice(np.flatnonzero(m)) for m in o["action_mask"]]) for a, o in obs.items()}
+
+
+def leaves(x):
+    if isinstance(x, dict):
+        return [v for k in sorted(x) for v in leaves(x[k])]
+    return [v for y in x for v in leaves(y)] if isinstance(x, tuple) else [x]
+
+
+def same(x, y):
+    p, q = leaves(x), leaves(y)
+    return len(p) == len(q) and all(np.array_equal(a, b) for a, b in zip(p, q))
+
+
+def fly_home(env):
+    plans = [home_tasks(*env.shape, i, 3) for i in (0, 1)]
+    out = []
+    while env.agents:
+        acts = []
+        for i in (0, 1):
+            a = follow(env.flight, i, plans[i])
+            acts.append(R if a is None else a)
+            if a in (SV, IN):
+                plans[i] = plans[i][1:]
+        out.append(env.step(act(*acts)))
+    return out
+
+
+# --- API ---
+
+
+def test_pettingzoo_parallel_api():
+    np.random.seed(0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        parallel_api_test(AgriSwarmEnv(RAWS["debug"]), num_cycles=1000)
+
+
+def test_observations_stay_inside_the_declared_space():
+    for name in RAWS:
+        env = AgriSwarmEnv(RAWS[name])
+        obs, infos = env.reset(seed=3)
+        rng = np.random.default_rng(0)
+        for _ in range(15):
+            for a in AGENTS:
+                assert env.observation_space(a).contains(obs[a])
+            if not env.agents:  # rastgele RETURN uçuşu erken bitirebilir
+                obs, infos = env.reset()
+                continue
+            obs, *_, infos = env.step(sample(rng, obs))
+            assert infos == {A: {}, B: {}}
+
+
+def test_same_seed_and_actions_replay_exactly():
+    e1, e2, e3 = AgriSwarmEnv(RAWS["debug"]), AgriSwarmEnv(RAWS["debug"]), make(2)
+    (o1, _), (o2, _) = e1.reset(seed=1), e2.reset(seed=1)
+    assert not np.array_equal(e1._season.truth, e3._season.truth)
+    rng = np.random.default_rng(4)
+    while e1.agents:
+        acts = sample(rng, o1)
+        r1, r2 = e1.step(acts), e2.step(acts)
+        assert same(r1[0], r2[0]) and r1[1:] == r2[1:]
+        assert same(e1.state(), e2.state())
+        o1 = r1[0]
+
+
+# --- bitiş ---
+
+
+def test_episode_ends_for_both_when_the_last_drone_lands():
+    env = make()
+    _, _, term, trunc, _ = env.step(act(R, S))
+    assert env.flight.drones[0].status == LANDED and env.agents == [A, B]
+    assert term == {A: False, B: False}
+    battery = env.flight.drones[0].battery
+    obs, rew, *_ = env.step(act(R, SV))
+    assert rew[A] == rew[B] > 0  # inen drone ortak ödülden payını alır
+    move, call = obs[A]["action_mask"]
+    assert np.flatnonzero(move).tolist() == [R] and call.tolist() == [1, 0]
+    assert env.flight.drones[0].battery == battery
+    while env.agents:
+        _, _, term, trunc, _ = env.step(act(R, R))
+        assert trunc == {A: False, B: False}
+    assert term == {A: True, B: True} and env.flight.done
+    with pytest.raises(ValueError):
+        env.step(act(R, R))
+
+
+def test_random_flights_end_within_the_battery():
+    for seed in range(20):
+        env = AgriSwarmEnv(RAWS["debug"])
+        obs, _ = env.reset(seed=seed)
+        rng = np.random.default_rng(seed)
+        capacity = env.flight.drones[0].battery
+        while env.agents:
+            obs, *_ = env.step(sample(rng, obs))
+            assert env.flight.t <= capacity + 1  # +1: üsteyken RETURN bedavadır
+        assert all(d.pos == d.base and d.battery >= 0 for d in env.flight.drones)
+
+
+@pytest.mark.parametrize("name, steps", [("debug", 54), ("experiment", 1138)])
+def test_home_flight_covers_everything_and_returns(name, steps):
+    env = make(name=name)
+    out = fly_home(env)
+    assert len(out) == steps
+    assert env.info.central.covered.all()
+    assert [d.battery for d in env.flight.drones] == [0, 0]
+    assert sum(r[1][A] for r in out) == pytest.approx(1.0)  # geçici ödül: taranan pay
+
+
+# --- geçersiz eylem ve çakışma ---
+
+
+def test_invalid_actions_are_rejected_without_changing_the_flight():
+    env = make()
+    bad = [
+        act(Action.NORTH, WT),  # grid dışı
+        act(Action.EAST, WT),  # diğerinin üssü
+        act(WT, WT, call_a=1),  # henüz ölçüm yok
+        act(9, WT),
+        {A: np.array([WT, 0])},  # eksik drone
+    ]
+    for a in bad:
+        with pytest.raises(ValueError):
+            env.step(a)
+    assert env.flight.t == 0 and [d.battery for d in env.flight.drones] == [54, 54]
+
+
+def test_masks_ignore_the_other_drone_and_conflict_is_resolved_in_step():
+    env = make()
+    env.step(act(S, S))
+    obs, *_ = env.step(act(WT, WT))
+    assert obs[B]["action_mask"][0][Action.WEST] == 1  # A orada durduğu halde açık
+    env.step(act(WT, Action.WEST))
+    assert env.last_step.blocked == (1,)
+    assert env.flight.drones[1].pos == (1, 8)
+
+
+# --- çağrı ---
+
+
+def until_call(env):
+    """A sınır boyunca aşağı inip çeker; çağrı açılınca durur."""
+    for _ in range(4):
+        for a in (S, SV):
+            obs, *_ = env.step(act(a, WT))
+            if obs[A]["action_mask"][1][1]:
+                return obs
+    raise AssertionError("çağrı hiç açılmadı")
+
+
+def test_call_costs_nothing_and_arrives_next_step():
+    env = make()
+    until_call(env)
+    want, battery = env.call_candidate(0), env.flight.drones[0].battery
+    obs, *_ = env.step(act(WT, WT, call_a=1))
+    assert env.flight.drones[0].battery == battery - 1  # yalnız WAIT
+    got = env.info.views[1].call(env.flight.t)
+    assert got.event == want.id and env.last_step.calls == (got, None)
+    assert obs[A]["action_mask"][1].tolist() == [1, 0]  # aynı çekim için ikinci çağrı yok
+    env.step(act(SV, WT))
+
+
+def test_call_candidate_is_the_most_likely_worsening_cell_of_the_last_shot():
+    env = make()
+    until_call(env)
+    b, shot, k = env.info.views[0].belief, env._last_shot[0], env.call_candidate(0)
+    worse = [i for i in shot if b.w_mean[i.id.y, i.id.x] > 0]
+    assert k in worse
+    assert b.event_prob[k.id.y, k.id.x] == max(b.event_prob[i.id.y, i.id.x] for i in worse)
+    env._last_shot[0] = [i for i in shot if i not in worse]  # kötüleşme yok: çağrı kapalı
+    assert env.action_mask(0)[1].tolist() == [1, 0]
+
+
+# --- tarla ve uçuş dizisi ---
+
+
+def test_new_field_starts_after_full_past_flights():
+    env = make()
+    n = RAWS["debug"]["scenario"]["n_past"]
+    assert env._season.flight == n and env.memory.flight == n - 1
+    assert env.memory.measured.all() and not env.memory.missed.any()
+
+
+def test_reset_without_seed_continues_the_same_field():
+    env = make()
+    env.step(act(S, S))
+    env.step(act(SV, WT))  # A: satır 0-2, sütun 6-8
+    env.step(act(R, R))
+    while env.agents:
+        env.step(act(R, R))
+    before, seen = env._season.flight, env.info.central
+    obs, _ = env.reset()
+    assert env._season.flight == before + 1 and env.flight.t == 0
+    np.testing.assert_array_equal(env.memory.m, seen.direct.mean)  # iki yoldan aynı süzgeç
+    want = np.ones(env.shape, dtype=int)
+    want[0:3, 6:9] = 0
+    np.testing.assert_array_equal(env.memory.missed, want)
+    assert obs[A]["window"][3].any()  # eksikler actor girdisinde
+    assert not env.info.central.covered.any()
+
+
+def test_reset_rules():
+    env = AgriSwarmEnv(RAWS["debug"])
+    with pytest.raises(ValueError):
+        env.reset()  # ilk tarla seed ister
+    first, _ = env.reset(seed=1)
+    again, _ = env.reset()  # uçulmadıysa aynı uçuş
+    assert same(first, again)
+    obs, *_ = env.step(act(S, S))
+    with pytest.raises(ValueError):
+        env.reset()  # yarım uçuş
+    restarted, _ = env.reset(seed=1)
+    assert same(first, restarted)
+    with pytest.raises(ValueError):
+        env.reset(seed=500_000)  # tanımsız küme
+
+
+# --- sızıntı ---
+
+
+def test_hidden_field_does_not_reach_actor_inputs_before_measurement():
+    env, twin = make(), make()
+    twin._season.truth = 1.0 - twin._season.truth
+    a = [env.step(act(S, S)), twin.step(act(S, S))]
+    assert same(a[0][0], a[1][0]) and a[0][1:] == a[1][1:]
+    assert same(env.state(), twin.state())
+    a = [env.step(act(SV, WT)), twin.step(act(SV, WT))]  # yalnız A ölçer
+    assert not same(a[0][0][A], a[1][0][A])
+    assert same(a[0][0][B], a[1][0][B])

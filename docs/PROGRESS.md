@@ -119,3 +119,17 @@
 - Açık sorunlar: (1) Seed 42 kalıcı türdedir (yeni kötüleşme yok), yine de olay olasılığı 0,91 ile gösterim çağrısı üretti ve sonra 0,66'ya indi; yeni öncüllerle yanlış alarm oranı T06'dan önce ölçülmeli. (2) Albani vd. (2017) §II-C karşılaştırması yapılamadı. (3) Yayın kaybı ve menzili modellenmedi.
 - Sıradaki görev: T05 — Multi-agent ortam API'si
 - Kullanıcı onayı: Onaylandı (2026-12-28), commit + push
+
+## T05 — Multi-agent ortam API'si
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-026, D-027, D-028
+- Değiştirilen dosyalar: `src/agriswarm/env/parallel_env.py` (yeni), `tests/test_parallel_env.py` (yeni), `scripts/rollout.py` (yeni), `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe -m pytest -q <dosya>` (dokuz test dosyası paralel, `OPENBLAS_NUM_THREADS=1`)
+  - `.venv/Scripts/python.exe scripts/rollout.py --config configs/debug.yaml --seed 1 --steps 10`
+- Test sonucu (gerçek): 295 passed (15 T05 + 280 önceki); PettingZoo `parallel_api_test` uyarısız geçti. İlk koşuda bir yeni test, bitmiş episode'da `step` çağırdığı için başarısız oldu; test düzeltildi, ortam kodu değişmedi.
+- Örnek çıktı (debug, seed 1): 10 adımda 48 hücre taranır; A'nın t=3'te gönderdiği çağrı B'nin t=4 kararında görünür.
+- Ölçüm (experiment, 2000 uçuş, geçerli eylemler arasından düzgün rastgele): uçuş medyan 10, en çok 89 adım sürer; ulaşılan en uzak hücre medyan 2 hücre ötededir. Neden: RETURN geri alınamaz.
+- Açık sorunlar: (1) Bu yüzden düzgün rastgele politika T07'de zayıf bir baseline olur ve T10/T12'de öğrenme başlangıcını zorlaştırabilir; o görevlerde ele alınmalı. (2) Ödül geçicidir. (3) `state()` tek dizi değil, yapılı bir kayıttır. (4) T04'ün açık sorunları sürer.
+- Sıradaki görev: T06 — Karar riski ve general-sum ödül
+- Kullanıcı onayı: Onaylandı (2026-12-28), commit + push
