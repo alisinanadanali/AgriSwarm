@@ -53,6 +53,10 @@ class Belief:
     def has_seen(self, id: MeasurementId) -> bool:
         return id in self._seen
 
+    def shot(self, id: MeasurementId) -> tuple[Observation, ...]:
+        """Aynı drone'un aynı adımdaki çekiminin bütün ölçümleri."""
+        return tuple(o for k, o in self._seen.items() if (k.drone, k.t) == (id.drone, id.t))
+
     def update(self, observations: Iterable[Observation]) -> int:
         """Yeni ölçümleri işle ve sayısını döndür. Görülmüş kimlik bilgi eklemez."""
         n_new = 0

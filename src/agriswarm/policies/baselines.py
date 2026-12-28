@@ -8,7 +8,7 @@ from typing import Sequence
 
 import numpy as np
 
-from agriswarm.env.drone import Action, Drone, DroneConfig, Task, distance, gap_first_route, home_tasks, steer
+from agriswarm.env.drone import MOVES, Action, Drone, DroneConfig, Task, distance, gap_first_route, home_tasks, steer
 from agriswarm.env.observation import LocalView
 from agriswarm.env.parallel_env import AGENTS, AgriSwarmEnv, StepRecord
 from agriswarm.env.sensor import SURVEY, SensorConfig
@@ -27,16 +27,25 @@ class RandomPolicy:
         return Action(int(self.rng.choice(np.flatnonzero(mask))))
 
 
-class _ZonePolicy:
-    """Kendi bölgesindeki çekim listesinden sıradaki hedefi seçip oraya giden politika."""
+def around_base(a: Action, own: Drone, mask: np.ndarray) -> Action:
+    """Diğer üssün üzerinden geçilmez: üst satırda yatay yol kapalıysa bir satır aşağıdan dolan."""
+    closed = a in (Action.EAST, Action.WEST) and own.pos[0] == 0 and not mask[a]
+    return Action.SOUTH if closed and mask[Action.SOUTH] else a
+
+
+class _SweepPolicy:
+    """Çekim listesinden sıradaki hedefe giden politika. Önce başladığı yarı, bitince öteki."""
 
     def __init__(self, drone: int, shape: tuple[int, int], cfg: DroneConfig, sensor: SensorConfig):
         self.cfg, self.footprint = cfg, sensor.footprint[SURVEY]
         self.noise_var = sensor.sigma[SURVEY] ** 2
         self.tasks = home_tasks(*shape, drone, self.footprint)
+        # Sondan başa: diğerinin en son varacağı yerden başlar
+        self.other_tasks = home_tasks(*shape, 1 - drone, self.footprint)[::-1]
 
     def start(self, view: LocalView, own: Drone) -> None:
         self.target: Task | None = None
+        self.last: tuple | None = None  # (konum, eylem): engellenmeyi fark etmek için
 
     def _cells(self, a: np.ndarray, t: Task) -> np.ndarray:
         r = self.footprint // 2
@@ -46,21 +55,51 @@ class _ZonePolicy:
         """Taranmamış yeri olan ve bataryanın gidip dönmeye yettiği çekimler."""
         scanned, c = view.scanned, self.cfg
         cost = lambda t: c.move * (distance(own.pos, (t.y, t.x)) + distance((t.y, t.x), own.base)) + c.survey  # noqa: E731
-        return [t for t in self.tasks if cost(t) <= own.battery and not self._cells(scanned, t).all()]
+        fits = lambda ts: [t for t in ts if cost(t) <= own.battery and not self._cells(scanned, t).all()]  # noqa: E731
+        return fits(self.tasks) or fits(self.other_tasks)
 
     def act(self, view: LocalView, own: Drone, mask: np.ndarray) -> Action:
         if mask.sum() == 1:
             return Action(int(np.flatnonzero(mask)[0]))
+        a = self._next(view, own, mask)
+        if a in MOVES and self.last == (own.pos, a):
+            # Engellendi: karşı karşıya kalmamak için yana çekil. İki drone ters yöne çekilir.
+            side = [Action.SOUTH, Action.NORTH] if a in (Action.EAST, Action.WEST) else [Action.EAST, Action.WEST]
+            a = next((s for s in (side[::-1] if view.drone else side) if mask[s]), a)
+        self.last = (own.pos, a)
+        return a
+
+    def _next(self, view: LocalView, own: Drone, mask: np.ndarray) -> Action:
+        """Hedefe doğru adım; engellenme yüzünden hedefe enerji yetmezse hedef yenilenir."""
+        a = self._toward(view, own, mask)
+        if not mask[a]:
+            self.target = None
+            a = self._toward(view, own, mask)
+        if not mask[a]:
+            a = around_base(self._nearest(view, own), own, mask)
+        return a if mask[a] else Action(int(np.flatnonzero(mask)[0]))
+
+    def _toward(self, view: LocalView, own: Drone, mask: np.ndarray) -> Action:
         if self.target is None or self._cells(view.scanned, self.target).all():
             tasks = self._open(view, own)
             self.target = self._choose(tasks, view, own) if tasks else None
-        return Action.RETURN if self.target is None else steer(own.pos, self.target)
+        return Action.RETURN if self.target is None else around_base(steer(own.pos, self.target), own, mask)
+
+    def _nearest(self, view: LocalView, own: Drone) -> Action:
+        """Listedeki hiçbir çekime enerji yetmiyor, ama liste dışı bir merkez taranmamış yer görüyor."""
+        r, (h, w) = self.footprint // 2, view.scanned.shape
+        new = np.pad(~view.scanned, r)
+        sees = np.any([new[i : i + h, j : j + w] for i in range(2 * r + 1) for j in range(2 * r + 1)], axis=0)
+        y, x = np.nonzero(sees)
+        trip = abs(y - own.pos[0]) + abs(x - own.pos[1]) + abs(y - own.base[0]) + abs(x - own.base[1])
+        k = int(np.argmin(trip))
+        return steer(own.pos, Task(SURVEY, int(y[k]), int(x[k])))
 
     def _choose(self, tasks: Sequence[Task], view: LocalView, own: Drone) -> Task:
         raise NotImplementedError
 
 
-class StripPolicy(_ZonePolicy):
+class StripPolicy(_SweepPolicy):
     """B1: temel uçuş. Eksikten başlar, yönünü seçer; taranmış çekimleri atlar."""
 
     def start(self, view: LocalView, own: Drone) -> None:
@@ -77,7 +116,7 @@ class StripPolicy(_ZonePolicy):
         return tasks[0]
 
 
-class VariancePolicy(_ZonePolicy):
+class VariancePolicy(_SweepPolicy):
     """B2a: enerji başına belirsizliği en çok azaltacak, henüz taranmamış çekim.
 
     Doğrudan ölçüm varyansını kullanır; bu varyans ölçülen değere bağlı değildir, politika bu

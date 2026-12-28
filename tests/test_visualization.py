@@ -143,8 +143,8 @@ def test_calls_are_unlimited_and_the_newest_replaces_the_old(monkeypatch):
             assert sum(c["since"] <= k <= c["until"] for c in d["calls"]) <= 1
 
 
-def test_a_skips_what_b_scanned_in_its_zone(monkeypatch):
-    """B'nin taradığı çekimi A yinelemez; A'nın bölgesi yine tam taranır."""
+def test_a_skips_what_b_scanned(monkeypatch):
+    """B'nin taradığı çekimi A yinelemez; A'nın başladığı yarı yine tam taranır."""
     monkeypatch.setattr(demo, "CALL_PROB", 0.0)
     half, helped = RAW["field"]["width"] // 2, 0
 
@@ -152,9 +152,11 @@ def test_a_skips_what_b_scanned_in_its_zone(monkeypatch):
         return {tuple(p) for p, a in zip(d["pos"], d["action"]) if a == Action.SURVEY}
 
     for seed in range(5):
-        a, b = demo.fly(AgriSwarmEnv(RAW), seed, True)["drones"]
+        f = demo.fly(AgriSwarmEnv(RAW), seed, True)
+        a, b = f["drones"]
         by_b = {p for p in shots(b) if p[1] < half}
-        assert not by_b & shots(a) and a["own_left"][-1] == 0
+        assert not by_b & shots(a)
+        assert maps_at(f, 0, f["steps"])["scanned"].reshape(-1, 2 * half)[:, :half].all()
         helped += len(by_b)
     assert helped > 0
 
@@ -163,7 +165,7 @@ def test_drones_do_not_lock_head_on():
     """Deney gridi, seed 46: B dönerken A ile aynı satırda karşılaşır (675 adımlık kilit bulunmuştu)."""
     f = demo.fly(AgriSwarmEnv(load_config(ROOT / "configs" / "experiment.yaml")), 46, True)
     assert max(sum(d["blocked"]) for d in f["drones"]) < 20
-    assert f["drones"][0]["own_left"][-1] < 100
+    assert maps_at(f, 0, f["steps"])["scanned"].reshape(60, 80)[:, :40].mean() > 0.95
 
 
 def test_the_two_flights_differ_only_after_the_decision(flights):
@@ -174,7 +176,7 @@ def test_the_two_flights_differ_only_after_the_decision(flights):
         assert a["pos"][: t + 1] == b["pos"][: t + 1] and a["action"][:t] == b["action"][:t]
     assert go["drones"][1]["pos"] != stay["drones"][1]["pos"]
     assert Action.INSPECT in go["drones"][1]["action"] and Action.INSPECT not in stay["drones"][1]["action"]
-    assert stay["drones"][1]["own_left"][-1] == 0 < go["drones"][1]["own_left"][-1]
+    assert stay["drones"][1]["left"][-1] == 0 < go["drones"][1]["left"][-1]
 
 
 @pytest.mark.parametrize("part", range(4))

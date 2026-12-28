@@ -9,7 +9,8 @@ Zaman: t adımında gönderilen mesaj en erken t + delay_steps kararında görü
 onu alan drone'a bir sonraki kararda açılır; bu yüzden t'deki ölçümün çağrısı en erken
 t+1'de gönderilir ve t+2'de görülür.
 
-Mesajlar ölçüm değildir ve belief'e işlenmez. Ham ölçüm uçuş sırasında paylaşılmaz.
+Çağrı, onu tetikleyen çekimin ölçümlerini taşır (D-043); alıcı bunları ölçüm kimliğiyle bir kez
+kendi haritasına işler. Başka ham ölçüm paylaşılmaz; "taradım" yayını belief'i değiştirmez.
 """
 
 from dataclasses import dataclass
@@ -24,12 +25,12 @@ from agriswarm.env.forecast import Forecast
 from agriswarm.env.sensor import SURVEY, MeasurementId, Observation
 
 STATUSES = (WORKING, RETURNING, LANDED)
-WINDOW_LAYERS = ("in_grid", "own_zone", "scanned", "missed", "w_mean", "w_std", "event_prob")
+WINDOW_LAYERS = ("in_grid", "scanned", "missed", "w_mean", "w_std", "event_prob")
 COARSE_LAYERS = ("unscanned", "missed", "max_abs_w", "max_event_prob")
 CENTRAL_LAYERS = ("scanned", "missed", "w_mean", "w_std", "event_prob")
 VECTOR_FIELDS = (
-    "y", "x", "battery", "home_distance", "returning", "landed", "inspecting", "own_zone_unscanned",
-    "other_dy", "other_dx", "other_working", "other_returning", "other_landed",
+    "y", "x", "battery", "home_distance", "returning", "landed", "inspecting", "unscanned",
+    "other_dy", "other_dx", "other_working", "other_returning", "other_landed", "other_battery",
     "call", "call_dy", "call_dx", "call_z", "call_event_prob", "call_age", "call_time_left",
     "own_call_time_left",
 )  # fmt: skip
@@ -59,6 +60,7 @@ class Status(NamedTuple):
     pos: tuple[int, int]
     status: str
     scan: tuple[int, int] | None
+    battery: int  # geçiş hakkını öngörmek için (D-045)
 
 
 class Call(NamedTuple):
@@ -69,6 +71,7 @@ class Call(NamedTuple):
     z: float  # işaretli sapma; pozitif: beklenenden kötü, negatif: beklenenden iyi
     event_prob: float  # gönderenin haritasındaki olay olasılığı; yönü z söyler
     expires: int  # görülebileceği son karar adımı
+    shot: tuple[Observation, ...]  # tetikleyen çekimin ölçümleri
 
 
 class ActorObs(NamedTuple):
@@ -107,10 +110,10 @@ def _squash(missed: np.ndarray) -> np.ndarray:
 class LocalView:
     """Bir drone'un bildiği her şey."""
 
-    def __init__(self, drone: int, belief: ChangeBelief, missed: np.ndarray, other_base: tuple[int, int]):
+    def __init__(self, drone: int, belief: ChangeBelief, missed: np.ndarray, other_base: tuple[int, int], other_battery: int):
         self.drone, self.belief, self.missed = drone, belief, missed
         self.reported = np.zeros(missed.shape, dtype=bool)  # diğerinin bildirdiği taranmış hücreler
-        self.other = Status(-1, other_base, WORKING, None)  # kalkış yeri herkesçe bilinir
+        self.other = Status(-1, other_base, WORKING, None, other_battery)  # başlangıç herkesçe bilinir
         self.own_call: Call | None = None
         self._inbox_call: Call | None = None
 
@@ -125,6 +128,7 @@ class LocalView:
     def receive(self, msg: Status | Call, footprint: int) -> None:
         if isinstance(msg, Call):
             self._inbox_call = msg  # yenisi eskisinin yerine geçer
+            self.belief.update(msg.shot)  # ölçümler kalır; görülmüş kimlik atlanır
             return
         self.other = msg
         if msg.scan is not None:
@@ -159,7 +163,7 @@ class TeamInfo:
         self.zones = make_zones(flight.width, flight.height)
         self.missed = missed.copy()
         new = lambda: ChangeBelief(forecast, change, flight_index)  # noqa: E731
-        self.views = tuple(LocalView(i, new(), self.missed, flight.drones[1 - i].base) for i in (0, 1))
+        self.views = tuple(LocalView(i, new(), self.missed, flight.drones[1 - i].base, self.capacity[1 - i]) for i in (0, 1))
         self.central = new()
         self.t = flight.t
         self._queue: list[tuple[int, int, Status | Call]] = []  # (varış, alıcı, mesaj)
@@ -170,7 +174,7 @@ class TeamInfo:
         if e.drone != drone or not view.belief.direct.has_seen(e):
             raise ValueError("çağrı yalnız kendi alınmış ölçümü için yapılabilir")
         p = float(view.belief.event_prob[e.y, e.x])
-        return Call(e, self.t, innovation.z, p, self.t + self.call_valid)
+        return Call(e, self.t, innovation.z, p, self.t + self.call_valid, view.belief.direct.shot(e))
 
     def advance(
         self,
@@ -195,7 +199,7 @@ class TeamInfo:
 
         scans = {s.drone: (s.y, s.x) for s in shots if s.mode == SURVEY}
         for i, d in enumerate(flight.drones):
-            self._queue.append((t + self.cfg.delay_steps, 1 - i, Status(t, d.pos, d.status, scans.get(i))))
+            self._queue.append((t + self.cfg.delay_steps, 1 - i, Status(t, d.pos, d.status, scans.get(i), d.battery)))
             if calls[i] is not None:
                 self.views[i].own_call = calls[i]
                 self._queue.append((t + self.cfg.delay_steps, 1 - i, calls[i]))
@@ -209,13 +213,13 @@ class TeamInfo:
         """``own`` yalnız drone'un kendi durumudur; diğerinin durumu ancak mesajdan gelir."""
         v, b = self.views[drone], self.views[drone].belief
         h, w = self.zones.shape
-        zone, scanned, missed = self.zones == drone, v.scanned, _squash(v.missed)
+        scanned, missed = v.scanned, _squash(v.missed)
         w_mean, event = b.w_mean, b.event_prob
 
         r = self.cfg.window_radius
         ys, xs = np.arange(own.pos[0] - r, own.pos[0] + r + 1), np.arange(own.pos[1] - r, own.pos[1] + r + 1)
         iy, ix = np.flatnonzero((ys >= 0) & (ys < h)), np.flatnonzero((xs >= 0) & (xs < w))
-        layers = (np.ones((h, w)), zone, scanned, missed, w_mean, np.sqrt(b.w_var), event)
+        layers = (np.ones((h, w)), scanned, missed, w_mean, np.sqrt(b.w_var), event)
         window = np.zeros((len(layers), 2 * r + 1, 2 * r + 1), dtype=np.float32)  # grid dışı: 0
         cells = np.s_[ys[iy[0]] : ys[iy[-1]] + 1, xs[ix[0]] : xs[ix[-1]] + 1]
         for k, a in enumerate(layers):
@@ -244,8 +248,9 @@ class TeamInfo:
             own.battery / cap,
             distance(own.pos, own.base) / cap,
             own.status == RETURNING, own.status == LANDED, own.busy > 0,
-            (~scanned)[zone].mean(),
+            (~scanned).mean(),
             *rel(v.other.pos), *(v.other.status == s for s in STATUSES),
+            v.other.battery / self.capacity[1 - drone],
             *call_part,
             0.0 if mine is None else (mine.expires - self.t) / self.call_valid,
         ], dtype=np.float32)  # fmt: skip

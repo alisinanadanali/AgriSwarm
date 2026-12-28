@@ -1,7 +1,7 @@
 """Drone hareketi, batarya, çakışma ve dönüş (T03a).
 
-Batarya, temel uçuşa (kendi bölgesini şeritlerle tara, dön) tam yeter; rezerv ve ek bütçe
-yoktur. İnceleme veya yardıma harcanan her birim, kendi bölgesinde taranmadan kalan yerdir.
+Batarya, temel uçuşa (başladığı yarıyı şeritlerle tara, dön) tam yeter; rezerv ve ek bütçe
+yoktur. İnceleme veya yardıma harcanan her birim, tarlada taranmadan kalan yerdir.
 Tek sert kısıt dönüştür: geçerli her eylemden sonra, engellenmiş olsa bile, üsse varacak
 enerji kalır.
 
@@ -94,7 +94,7 @@ def bases(width: int) -> tuple[tuple[int, int], tuple[int, int]]:
 
 
 def home_tasks(height: int, width: int, drone: int, footprint: int) -> list[Task]:
-    """Temel uçuş: kendi bölgesinin şeritleri. İki rota sınıra göre ayna simetriktir."""
+    """Temel uçuş: başladığı yarının şeritleri. İki rota sınıra göre ayna simetriktir."""
     route = strip_route(height, width, drone, footprint, from_bottom=False, mirrored=drone == 0)
     return [Task(SURVEY, y, x) for y, x in route]
 
@@ -241,8 +241,9 @@ class Flight:
             for i in (0, 1):
                 if actions[i] not in MOVES:  # öteki yerinde duruyor
                     return [1 - i]
-            owner = int(goal[0][1] >= self.width // 2)  # D-006
-            return [1 - owner]
+            a, b = (d.battery for d in self.drones)  # az enerjisi kalan geçer (D-045)
+            first = int(goal[0][1] >= self.width // 2) if a == b else int(b < a)  # eşitse yarı kuralı
+            return [1 - first]
         if goal[0] == now[1] and goal[1] == now[0]:  # yer değiştirme: ikisi de geçemez
             return [0, 1]
         return []

@@ -23,7 +23,7 @@ import numpy as np
 from agriswarm.env.drone import LANDED, WORKING, Action
 from agriswarm.env.parallel_env import AGENTS, AgriSwarmEnv
 
-FORMAT = 2
+FORMAT = 3
 TEMPLATE = Path(__file__).with_name("replay.html")
 # Katman -> tamsayıya çevirme çarpanı. scanned: 0/1.
 SCALES = {"stress": 100, "event_prob": 100, "w_std": 1000, "scanned": 1}
@@ -46,7 +46,7 @@ class Recorder:
         self.events: list[dict] = []
         self._maps = [layers(v) for v in env.info.views]
         self.drones = [
-            dict(pos=[], battery=[], status=[], own_left=[], other=[], action=[], blocked=[], calls=[],
+            dict(pos=[], battery=[], status=[], left=[], other=[], action=[], blocked=[], calls=[],
                  init={k: a.tolist() for k, a in m.items()}, diff={k: [] for k in m})
             for m in self._maps
         ]  # fmt: skip
@@ -63,7 +63,7 @@ class Recorder:
             rec["pos"].append(_ints(d.pos))
             rec["battery"].append(int(d.battery))
             rec["status"].append(d.status)
-            rec["own_left"].append(int((~v.scanned)[info.zones == i].sum()))
+            rec["left"].append(int((~v.scanned).sum()))
             rec["other"].append(_ints(v.other.pos))  # son yayın; gerçek konum değil
 
     def step(self, actions: dict):
@@ -95,7 +95,7 @@ class Recorder:
             if was[i] == WORKING != d.status:
                 self.event(i, "return", "dönüşe geçti")
             if was[i] != LANDED == d.status:
-                self.event(i, "landed", f"indi; kendi bölgesinde {self.drones[i]['own_left'][-1]} hücre taranmadı")
+                self.event(i, "landed", f"indi; bildiği kadarıyla tarlada {self.drones[i]['left'][-1]} hücre taranmadı")
         self._steps.append([*(out[1][a] for a in AGENTS), *s.gain, *s.info_gain, *s.energy])
         return out
 

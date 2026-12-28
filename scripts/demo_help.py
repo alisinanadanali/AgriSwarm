@@ -16,45 +16,16 @@ from pathlib import Path
 import numpy as np
 
 from agriswarm.config import load_config
-from agriswarm.env.drone import MOVES, Action, Task, distance, home_tasks, steer
+from agriswarm.env.drone import Action, Task, distance, steer
 from agriswarm.env.parallel_env import AGENTS, AgriSwarmEnv
 from agriswarm.env.sensor import INSPECTION, SURVEY
-from agriswarm.policies.baselines import StripPolicy
+from agriswarm.policies.baselines import StripPolicy, around_base
 from agriswarm.visualization import Recorder, episode, save
 
 CALL_PROB = 0.9  # yalnız gösterim eşiği
 
 
-def around_base(a: Action, own, mask) -> Action:
-    """Diğer üssün üzerinden geçilmez: üst satırda yatay yol kapalıysa bir satır aşağıdan dolan."""
-    blocked = a in (Action.EAST, Action.WEST) and own.pos[0] == 0 and not mask[a]
-    return Action.SOUTH if blocked and mask[Action.SOUTH] else a
-
-
-class DemoStrip(StripPolicy):
-    """Şerit rotası; seçtiği eylem maskeye uymazsa yol veya hedef değiştirir."""
-
-    def act(self, view, own, mask) -> Action:
-        a = around_base(super().act(view, own, mask), own, mask)
-        if not mask[a]:
-            self.target = None
-            a = around_base(super().act(view, own, mask), own, mask)
-        if not mask[a]:
-            a = around_base(self._nearest(view, own), own, mask)
-        return a if mask[a] else Action(int(np.flatnonzero(mask)[0]))
-
-    def _nearest(self, view, own) -> Action:
-        """Rotadaki hiçbir çekime enerji yetmiyor, ama rota dışı bir merkez taranmamış yer görüyor."""
-        h, w = view.scanned.shape
-        zone = np.s_[:, view.drone * w // 2 : (view.drone + 1) * w // 2]
-        new = np.zeros((h, w), dtype=bool)
-        new[zone] = ~view.scanned[zone]
-        r = self.footprint // 2
-        centers = [(y, x) for y in range(h) for x in range(w) if new[max(y - r, 0) : y + r + 1, max(x - r, 0) : x + r + 1].any()]
-        return steer(own.pos, Task(SURVEY, *min(centers, key=lambda c: distance(own.pos, c) + distance(c, own.base))))
-
-
-class DemoHelper(DemoStrip):
+class DemoHelper(StripPolicy):
     """B: ``go`` ise her yeni çağrıya gider; yolda A'nın taranmamış şeridini Survey ile tarar.
 
     Bir incelemeyi yarıda bırakmaz; o sırada gelen çağrıların en yenisine sonra bakar.
@@ -63,25 +34,14 @@ class DemoHelper(DemoStrip):
     def __init__(self, *args, go: bool, log):
         super().__init__(*args)
         self.go, self.log = go, log
-        self.other_tasks = home_tasks(*args[1], 1 - args[0], self.footprint)
 
     def start(self, view, own) -> None:
         super().start(view, own)
         self.plan: list[Task] = []  # yardım işleri: gidiş taraması, inceleme, dönüş taraması
-        self.handled, self.inspected, self.last = -1, set(), None
+        self.handled, self.inspected = -1, set()
         self.away, self.left_with = False, 0
 
-    def act(self, view, own, mask) -> Action:
-        a = self._next(view, own, mask)
-        if a in MOVES and self.last == (own.pos, a):  # engellendi: karşı karşıya kalmamak için yana çekil
-            side = (Action.SOUTH, Action.NORTH) if a in (Action.EAST, Action.WEST) else (Action.EAST, Action.WEST)
-            a = next((s for s in side if mask[s]), a)
-        self.last = (own.pos, a)
-        return a
-
     def _next(self, view, own, mask) -> Action:
-        if mask.sum() == 1:
-            return Action(int(np.flatnonzero(mask)[0]))
         call = view.call(view.other.t + 1)  # son yayın bir adım öncesinindir (D-024)
         if call is not None and call.t > self.handled and not any(t.mode == INSPECTION for t in self.plan):
             self._decide(call, view, own)
@@ -92,7 +52,7 @@ class DemoHelper(DemoStrip):
                 return a
             self.log("abort", "yardımı bıraktı: enerji yetmiyor")
             self.plan = []
-        a = DemoStrip.act(self, view, own, mask)
+        a = super()._next(view, own, mask)
         if self.away and a == Action.SURVEY:
             self.away = False
             self.log("resumed", f"kendi rotasına döndü; ayrıldığından beri {self.left_with - own.battery} enerji harcadı", own.pos)
@@ -122,7 +82,7 @@ class DemoHelper(DemoStrip):
         A'nın temel rotasını sırayla uçtuğu varsayılır; rota ve son yayınlanan yeri bilinir.
         """
         pos, t, due = view.other.pos, 0, {}
-        for k in self.other_tasks:
+        for k in self.other_tasks[::-1]:
             if not self._cells(view.scanned, k).all():
                 t += distance(pos, (k.y, k.x)) + 1
                 pos, due[k] = (k.y, k.x), t
@@ -154,7 +114,7 @@ def fly(env: AgriSwarmEnv, seed: int, go: bool) -> dict:
     obs, _ = env.reset(seed=seed)
     rec = Recorder(env, "B gider" if go else "B gitmez")
     args = [(i, env.shape, env.drone, env.sensor) for i in (0, 1)]
-    crew = DemoStrip(*args[0]), DemoHelper(*args[1], go=go, log=lambda *e: rec.event(1, *e))
+    crew = StripPolicy(*args[0]), DemoHelper(*args[1], go=go, log=lambda *e: rec.event(1, *e))
     drones, views = env.flight.drones, env.info.views
     for p, v, d in zip(crew, views, drones):
         p.start(v, d)
@@ -186,8 +146,8 @@ def main() -> None:
         print(f"\n{f['label']}: {f['steps']} adım, gizli tür {f['observer']['kind']}, olay {sum(f['observer']['is_event'])} hücre")
         for e in f["events"]:
             print(f"  t={e['t']:>4}  {'AB'[e['drone']]}  {e['text']}")
-        print(f"  ödül A / B {total[0]:.1f} / {total[1]:.1f}; taranmayan A / B "
-              f"{f['drones'][0]['own_left'][-1]} / {f['drones'][1]['own_left'][-1]}; "
+        print(f"  ortak ödül {total[0]:.1f}; tarlada taranmayan "
+              f"{f['drones'][0]['left'][-1]}; "
               f"engellenen adım {sum(map(sum, (d['blocked'] for d in f['drones'])))}")  # fmt: skip
     if not any(e["kind"] == "sent" for e in flights[0]["events"]):
         print("\nBu tarlada gösterim kuralı çağrı üretmedi; başka seed deneyin.")

@@ -62,11 +62,11 @@ scenario:                    # tarihler arası gizli durum (T02b); istatistiksel
 
 reward:                      # karar maliyeti ve general-sum ödül (T06)
   signal: error_cost         # error_cost: gerçek hata (ana); model_risk, variance: kontroller
-  shared: false              # true: tam ortak ödül kontrolü
+  shared: true               # tam ortak ödül (D-042); false: eski genel toplamlı kontrol
   delta: 0.2                 # olay: stres iki uçuş arasında bundan fazla artar veya azalır
   cost_miss: 10              # kaçırılan olay hücresi (C_FN)
   cost_false_alarm: 1        # boş yere alarm verilen hücre (C_FP)
-  alpha: 0.5                 # ortak kazancın ağırlığı
-  beta: 0.5                  # kendi bölgesindeki kazancın ek ağırlığı
+  alpha: 0.5                 # yalnız shared: false; ortak kazancın ağırlığı
+  beta: 0.5                  # yalnız shared: false; kendi yarısındaki kazancın ek ağırlığı
   energy_weight: 0.01        # lambda, enerji birimi başına
   info_weight: 0.1           # haritadaki belirsizlik azalmasının değeri

@@ -10,8 +10,8 @@ adımı enerji harcadığından batarya uçuşu bitirir (D-018), ``truncations``
 Uçuş eylemlerinin fiziksel sınırları ``Flight``'tadır; bu ortam ayrıca şunları kapatır:
     WAIT     hiç seçilemez; yalnız çakışmada zorunlu bekleme olur (1 enerji)
     SURVEY   ayak izinde drone'un taranmamış bildiği yer yoksa; tekrar bakmak Inspection işidir
-    RETURN   kendi bölgesinde bataryanın yettiği yeni bir çekim varken (erken dönüş)
-Drone bataryasını yine de yardıma harcayabilir.
+    RETURN   tarlada bataryanın yettiği yeni bir çekim varken (erken dönüş)
+Bölge sahipliği yoktur (D-042): sol/sağ yalnız başlangıç yönüdür, iki drone her yeri tarayabilir.
 
 Eylem: [uçuş eylemi (Action), çağrı (0/1)]. Çağrı enerji ve adım harcamaz.
 
@@ -52,8 +52,8 @@ class StepRecord(NamedTuple):
     blocked: tuple[int, ...]
     calls: tuple
     new_cells: int  # bu adımda ilk kez taranan hücre
-    gain: tuple[float, float]  # karar maliyetindeki azalma, bölge A ve B
-    info_gain: tuple[float, float]  # ağırlıklı belirsizlik azalması, bölge A ve B
+    gain: tuple[float, float]  # karar maliyetindeki azalma, sol ve sağ yarı
+    info_gain: tuple[float, float]  # ağırlıklı belirsizlik azalması, sol ve sağ yarı
     energy: tuple[int, int]  # E_A, E_B
 
 
@@ -206,7 +206,7 @@ class AgriSwarmEnv(ParallelEnv):
             allowed.discard(Action.WAIT)
             if not self._shot_sees(new)[d.pos]:
                 allowed.discard(Action.SURVEY)
-            if len(allowed) > 1 and self._can_reach(d, self._shot_sees(new & (self.info.zones == drone))):
+            if len(allowed) > 1 and self._can_reach(d, self._shot_sees(new)):
                 allowed.discard(Action.RETURN)
         move = np.zeros(len(Action), dtype=np.int8)
         move[list(allowed)] = 1

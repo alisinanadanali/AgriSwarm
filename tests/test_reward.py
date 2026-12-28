@@ -32,14 +32,14 @@ from agriswarm.env.sensor import INSPECTION, SURVEY, MeasurementId, Observation
 ROOT = Path(__file__).resolve().parents[1]
 RAW = load_config(ROOT / "configs" / "debug.yaml")
 CFG = RewardConfig.from_dict(RAW["reward"])
-UNIT = replace(CFG, energy_weight=1.0)  # §2 tablosu: alpha = beta = 0,5, lambda = 1
+UNIT = replace(CFG, energy_weight=1.0, shared=False)  # §2 tablosu: alpha = beta = 0,5, lambda = 1
 A, B = AGENTS
 
 
 def test_approved_values():
     for name in ("debug", "experiment"):
         cfg = RewardConfig.from_dict(load_config(ROOT / "configs" / f"{name}.yaml")["reward"])
-        assert cfg == RewardConfig(ERROR_COST, False, 0.2, 10, 1, 0.5, 0.5, 0.01, 0.1)
+        assert cfg == RewardConfig(ERROR_COST, True, 0.2, 10, 1, 0.5, 0.5, 0.01, 0.1)
 
 
 # --- S1-S3 ---
@@ -170,10 +170,10 @@ def test_step_gains_add_up_to_the_whole_flight(signal):
 
 
 def test_rewards_differ_between_drones_only_in_general_sum_mode():
-    own = [fly(s)[2] for s in range(6)]
+    own = [fly(s, shared=False)[2] for s in range(6)]
     assert any(not np.allclose(r[:, 0], r[:, 1]) for r in own)
     for s in range(6):
-        r = fly(s, shared=True)[2]
+        r = fly(s)[2]  # ana ayar: tam ortak (D-042)
         np.testing.assert_array_equal(r[:, 0], r[:, 1])
 
 
@@ -219,7 +219,7 @@ def test_reward_does_not_leak_into_observations():
         return out, total
 
     base, total = run(False)
-    for other, t in (run(True), run(False, signal=MODEL_RISK), run(False, shared=True)):
+    for other, t in (run(True), run(False, signal=MODEL_RISK), run(False, shared=False)):
         assert t != total
         assert all(np.array_equal(x, y) for x, y in zip(base, other, strict=True))
 

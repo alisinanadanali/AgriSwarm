@@ -196,3 +196,18 @@
 - Değiştirilen dosyalar: `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `pyproject.toml` (açıklama), `docs/DECISIONS.md`, `docs/PROGRESS.md`
 - Açık sorunlar: (1) Ortam ve ödül hâlâ 0.3 kurallarıyla çalışır. (2) T07 tablosu T08d'de yeniden ölçülecek. (3) Sınırsız ve bedava çağrı, her çekimi göndererek tam paylaşıma dönebilir (D-043).
 - Sıradaki görev: T08b — Ortak çıkarlı ortam
+
+## T08b — Ortak çıkarlı ortam
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-042, D-043, D-045, D-046
+- Değiştirilen dosyalar: `src/agriswarm/env/` (`drone.py`, `belief.py`, `observation.py`, `parallel_env.py`), `src/agriswarm/policies/baselines.py`, `src/agriswarm/visualization.py`, `src/agriswarm/replay.html`, `scripts/demo_help.py`, `configs/*.yaml` (`shared: true`), ilgili testler, `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe -m pytest <dosya>` (on iki test dosyası paralel, `OPENBLAS_NUM_THREADS=1`)
+  - `.venv/Scripts/python.exe scripts/demo_help.py --config configs/experiment.yaml --seed 44`
+- Test sonucu (gerçek): 354 passed (7 yeni). Bölge katmanına, ayrı ödüle ve "çağrı ölçüm değildir" kuralına bağlı eski testler yeni kurala göre değiştirildi.
+- Örnek çıktı (experiment, seed 44): A'nın t=255 çağrısı ulaşınca B'nin (14, 12) için olay olasılığı 0,09'dan 0,55'e, stres tahmini 0,14'ten 0,24'e çıkar (gerçek 0,21); B'ye yalnız 9 ölçüm geçer.
+- Ölçüm (experiment, seed 44, 46, 47, 49, 50, 53, 54, 55; elle yazılmış senaryo, ortak ödül): "her çağrıya git" ile "hiç gitme" farkı −25 ile +44 arasında, ortalama yaklaşık +4,5 puan; oysa gidilen uçuşlarda 416–1377 hücre taranmadan kaldı. Sekiz tarla sıralama için azdır.
+- Ek değişiklik (T08d'den öne alındı): Dönüş artık bütün tarlaya baktığından baseline'lar kendi yarısı bitince öteki yarıya geçer; engellenince yana çekilir.
+- Açık sorunlar: (1) Taranmamış yer bugünkü ödülde neredeyse bedavadır; T08c'nin konusu. (2) A, B'nin bıraktığı yere ancak artan enerjisiyle gider (4–9 çekim); kendi rotasını erken bırakıp oraya yönelmesi politika kararıdır (T08d/T09). (3) `plot_flight.py`, `plot_season.py` hâlâ eski bölge dilini kullanır.
+- Sıradaki görev: T08c — Takım ödülünün ağırlıkları
+- Kullanıcı onayı: Onaylandı (2026-12-29), commit + push

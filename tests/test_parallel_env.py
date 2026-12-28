@@ -9,6 +9,7 @@ from pettingzoo.test import parallel_api_test
 
 from agriswarm.config import load_config
 from agriswarm.env.drone import LANDED, Action, distance, follow, home_tasks
+from agriswarm.env.observation import WINDOW_LAYERS
 from agriswarm.env.parallel_env import AGENTS, AgriSwarmEnv
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -121,7 +122,7 @@ def test_episode_ends_for_both_when_the_last_drone_lands():
     obs, rew, *_ = go(env, R, SV)
     gain, cfg = np.add(env.last_step.gain, env.last_step.info_gain), env.reward
     assert env.last_step.energy == (0, 1)
-    assert rew[A] == pytest.approx(cfg.alpha * sum(gain) + cfg.beta * gain[0])  # inen drone payını alır
+    assert rew[A] == rew[B] == pytest.approx(sum(gain) - cfg.energy_weight)  # inen drone da ortak ödülü alır
     move, call = obs[A]["action_mask"]
     assert np.flatnonzero(move).tolist() == [R] and call.tolist() == [1, 0]
     assert env.flight.drones[0].battery == battery
@@ -225,7 +226,7 @@ def test_unusual_change_in_either_direction_can_be_called(sign):
 # --- erken dönüş ---
 
 
-def test_return_is_closed_until_own_zone_is_scanned():
+def test_return_is_closed_until_the_whole_field_is_scanned():
     env = make()
     assert all(env.action_mask(i)[0][R] == 0 for i in (0, 1))
     with pytest.raises(ValueError):
@@ -233,8 +234,10 @@ def test_return_is_closed_until_own_zone_is_scanned():
     env.info.views[0].belief.direct.covered[:, :7] = True
     assert env.action_mask(0)[0][R] == 0  # bir sütun eksik
     env.info.views[0].reported[:, 7] = True  # kalanı diğer drone bildirdi
+    assert env.action_mask(0)[0][R] == 0  # öteki yarıda taranmamış yer var (D-042)
+    env.info.views[0].reported[:] = True
     assert env.action_mask(0)[0][R] == 1
-    assert env.action_mask(1)[0][R] == 0  # diğer bölge B'nin işi değil
+    assert env.action_mask(1)[0][R] == 0  # B kendi bildiğine göre karar verir
 
 
 def test_return_opens_when_the_battery_only_allows_it():
@@ -270,7 +273,7 @@ def test_waiting_is_never_offered_and_some_action_always_is():
         obs, *_ = env.step(sample(rng, obs))
 
 
-def test_a_drone_may_still_spend_its_battery_in_the_other_zone():
+def test_a_drone_may_spend_its_battery_in_the_other_half():
     env = make()
     go(env, S, S)
     go(env, None, S)
@@ -303,7 +306,7 @@ def test_reset_without_seed_continues_the_same_field():
     want = np.ones(env.shape, dtype=int)
     want[0:3, 6:9] = 0
     np.testing.assert_array_equal(env.memory.missed, want)
-    assert obs[A]["window"][3].any()  # eksikler actor girdisinde
+    assert obs[A]["window"][WINDOW_LAYERS.index("missed")].any()  # eksikler actor girdisinde
     assert not env.info.central.covered.any()
 
 

@@ -46,7 +46,7 @@ def test_strip_is_the_home_flight(name, steps):
     assert [d.battery for d in env.flight.drones] == [0, 0]
 
 
-def test_zone_policies_stay_home_and_never_repeat_a_full_shot():
+def test_full_flights_need_no_help_and_never_repeat_a_full_shot():
     for policy in ("strip", "variance"):
         env, steps, _ = run(policy, seed=3)
         for i, v in enumerate(env.info.views):
@@ -54,6 +54,17 @@ def test_zone_policies_stay_home_and_never_repeat_a_full_shot():
         shots = [(i, a) for s in steps for i, a in enumerate(s.actions) if a == Action.SURVEY]
         assert len(shots) == len({(o.id.drone, o.id.t) for o in env._observations if o.id.mode == SURVEY})
         assert all(s.new_cells > 0 for s in steps if Action.SURVEY in s.actions)
+
+
+@pytest.mark.parametrize("policy", ["strip", "variance"])
+def test_a_drone_whose_half_is_done_sweeps_the_other_half(policy):
+    env = AgriSwarmEnv(RAWS["debug"])
+    env.reset(seed=1)
+    env.info.views[0].reported[:, :8] = True  # A: sol yarı bitmiş sanıyor
+    fly(env, make_policies(policy, env))
+    a, b = (v.belief.covered for v in env.info.views)
+    assert a[:, 8:].any() and env.info.central.covered[:, 8:].all()
+    assert all(d.status == LANDED for d in env.flight.drones)
 
 
 def test_strip_closes_a_gap_on_the_next_flight():

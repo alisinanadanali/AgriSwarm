@@ -87,7 +87,7 @@ td.r, th.r { text-align:right; }
     <div>
       <h2>Bu adıma kadar toplam ödül</h2>
       <table class="num" id="reward"></table>
-      <p class="note" style="margin-top:8px">Kazançlar bölgeye, enerji ve ödül drone'a göredir. Ödül gizli gerçekten hesaplandığı için buradadır.</p>
+      <p class="note" style="margin-top:8px">Kazançlar tarlanın yarısına, enerji drone'a göredir; ödül ortaktır ve iki sütunda aynıdır. Ödül gizli gerçekten hesaplandığı için buradadır.</p>
       <p id="kind"></p>
     </div>
   </div>
@@ -263,7 +263,7 @@ function drawDrone(i, rec, maps) {
   const c = call[call.length - 1];
   $("stats" + i).innerHTML =
     `<span>Batarya</span><b class="num">${rec.battery[k]} / ${ep.capacity[i]}</b><span>Durum</span><b>${STATUS[rec.status[k]]}</b>` +
-    `<span>Bölgesinde taranmamış</span><b class="num">${rec.own_left[k]} hücre</b><span>Son eylem</span><b>${act}</b>` +
+    `<span>Tarlada taranmamış (bildiği)</span><b class="num">${rec.left[k]} hücre</b><span>Son eylem</span><b>${act}</b>` +
     `<span>Çağrı</span><b class="num">${c ? (c.own ? "gönderdi" : "aldı") + `, ${c.expires - k} adım geçerli` : "yok"}</b>` +
     `<span>Konum</span><b class="num">(${rec.pos[k]})</b>`;
 }
@@ -286,7 +286,7 @@ function drawObserver(fl) {
   for (let t = 0; t < k; t++) o.steps[t].forEach((v, j) => s[j] += v);
   const sum = n => s[o.step_fields.indexOf(n)];
   const row = (name, key, n) => `<tr><td>${name}</td><td class="r">${fmt(sum(key + "_a"), n)}</td><td class="r">${fmt(sum(key + "_b"), n)}</td></tr>`;
-  $("reward").innerHTML = `<tr><th></th><th class="r">A</th><th class="r">B</th></tr>` + row("Karar kazancı", "gain", 1) +
+  $("reward").innerHTML = `<tr><th></th><th class="r">A / sol yarı</th><th class="r">B / sağ yarı</th></tr>` + row("Karar kazancı", "gain", 1) +
     row("Bilgi kazancı (ağırlıklı)", "info", 1) + row("Harcanan enerji", "energy", 0) + row("<b>Ödül</b>", "reward", 1);
   $("kind").textContent = `Gizli tür: ${o.kind}. Olay hücresi (|değişim| > ${fmt(ep.delta)}): ${o.is_event.reduce((a, b) => a + b, 0)}.`;
 }
@@ -295,8 +295,8 @@ function drawLog(fl) {
   if (ref) {
     const j = Math.min(k, ref.steps), a = fl.drones[1], b = ref.drones[1];
     const far = Math.abs(a.pos[k][0] - b.pos[j][0]) + Math.abs(a.pos[k][1] - b.pos[j][1]);
-    const more = a.own_left[k] - b.own_left[j];
-    $("deviation").innerHTML = `B, aynı adımda “${ref.label}” uçuşundaki yerinden <b>${far} hücre</b> uzakta; kendi bölgesinde ` +
+    const more = a.left[k] - b.left[j];
+    $("deviation").innerHTML = `B, aynı adımda “${ref.label}” uçuşundaki yerinden <b>${far} hücre</b> uzakta; tarlada bildiği kadarıyla ` +
       `<b>${Math.abs(more)} hücre ${more < 0 ? "daha az" : "daha fazla"}</b> taranmamış yer var.`;
   }
   [...$("log").rows].forEach((r, i) => { const t = fl.events[i].t; r.className = t > k ? "future" : t === k ? "now" : ""; });

@@ -99,7 +99,6 @@ def test_window_is_centred_and_empty_outside_the_field():
     assert (o.window[WL["missed"]] > 0).sum() == 1
     assert not o.window[:, :6].any()  # tarlanın üstü
     assert o.window[WL["in_grid"], 6:].all()
-    np.testing.assert_array_equal(o.window[WL["own_zone"], 6], [1] * 7 + [0] * 6)
     # (1, 7): 2 x 2'lik bloklarda satır 0, sütun 3
     assert o.coarse[COARSE_LAYERS.index("missed"), 0, 3] == pytest.approx(0.75 / 4)
 
@@ -112,7 +111,8 @@ def test_vector_matches_hand_values():
     assert v[F["y"]] == pytest.approx(1 / 11) and v[F["x"]] == pytest.approx(7 / 15)
     assert v[F["battery"]] == pytest.approx(52 / 54)
     assert v[F["home_distance"]] == pytest.approx(1 / 54)
-    assert v[F["own_zone_unscanned"]] == pytest.approx(1 - 6 / 96)  # ayak izinin 6 hücresi A'da
+    assert v[F["unscanned"]] == pytest.approx(1 - 9 / 192)
+    assert v[F["other_battery"]] == pytest.approx(52 / 54)
     assert v[F["other_dy"]] == 0 and v[F["other_dx"]] == pytest.approx(1 / 15)
     assert v[F["other_working"]] == 1 and not v[F["call"] :].any()
 
@@ -223,12 +223,45 @@ def test_call_is_seen_one_step_after_sending():
     assert w.obs(0).vector[F["call"]] == 0
 
 
-def test_call_is_not_a_measurement():
-    w, _, _ = called()
+def test_call_carries_its_shot_and_nothing_else():
+    """B'nin haritası, çağrılan çekimi kendisi almış gibi olur; ortak harita değişmez (D-043)."""
+    w = World()
+    w.step(S, WT)
+    w.step(SV, WT)
+    w.step(S, WT), w.step(S, WT), w.step(S, WT)
+    inn, _ = w.step(SV, WT)  # yalnız bu çekim çağrılacak
+    a, b = (v.belief for v in w.info.views)
+    call, central = w.info.make_call(0, inn[0]), w.info.central.mean.copy()
+    assert {o.id.t for o in call.shot} == {call.event.t} and len(call.shot) == 9
+    assert not b.count.any()  # çağrıdan önce hiçbir ölçüm geçmez
+    w.step(WT, WT, (call, None))
+    want = np.zeros((12, 16), dtype=int)
+    want[3:6, 6:9] = 1
+    np.testing.assert_array_equal(b.count, want)
+    np.testing.assert_array_equal(b.direct.mean[want > 0], a.direct.mean[want > 0])
+    np.testing.assert_array_equal(w.info.central.mean, central)
+    seen = b.mean.copy()
+    w.info.views[1].receive(call, FP)  # aynı çağrı yeniden gelirse sayılmaz
+    np.testing.assert_array_equal(b.count, want)
+    np.testing.assert_array_equal(b.mean, seen)
+
+
+def test_replaced_calls_still_deliver_their_measurements():
+    w, old, _ = called()
+    w.step(S, WT), w.step(S, WT), w.step(S, WT)
+    inn, _ = w.step(SV, WT)
+    w.step(WT, WT, (w.info.make_call(0, inn[0]), None))
+    assert w.info.views[1].call(w.flight.t).event == inn[0].id != old.event
+    assert w.info.views[1].belief.count.sum() == 18
+
+
+def test_a_call_carries_a_single_cell_after_an_inspection():
+    w = World()
+    w.step(IN, WT)
+    inn, _ = w.step(IN, WT)
+    w.step(WT, WT, (w.info.make_call(0, inn[0]), None))
     b = w.info.views[1].belief
-    assert not b.count.any() and not b.covered.any()
-    np.testing.assert_array_equal(b.mean, b.forecast.mu0)
-    np.testing.assert_array_equal(b.event_prob, np.full((12, 16), b.cfg.event_prob))
+    assert b.count.sum() == 1 and not b.covered.any()
 
 
 def test_call_expires():

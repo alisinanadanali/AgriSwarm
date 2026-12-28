@@ -92,7 +92,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Harita | 80 × 60 hücre, 10 m/hücre, 48 ha; debug 16 × 12 | Onaylı (D-004) | T01 |
 | Sağlık durumu | Normalize sentetik stres; 0 sağlıklı, 1 maksimum | Onaylı | T01 |
 | Stres deseni | Eliptik, çarpıtılmış (warp) ve dokulu yamalar | Onaylı (D-007; D-005'in yerine) | T01 |
-| Bölge | Sahiplik yok; sol/sağ yalnız başlangıç yönü | Onaylı (D-042; D-006'nın yerine), **uygulanmadı** | T08b |
+| Bölge | Sahiplik yok; sol/sağ yalnız başlangıç yönü | Onaylı (D-042; D-006'nın yerine) | T08b |
 | Kamera | Survey geniş/kaba, Inspection dar/hassas; hücre başına ayrı ölçüm | Onaylı (D-008, D-009) | T02a |
 | Geçmiş | Ayrı senaryo katmanı; tarih `d`, uçuş içi adım `t` | Onaylı (D-011–D-013) | T02b |
 | Sürpriz ve mekânsal aktarım | Güncelleme öncesi işaretli `z`; seyrek olay karışımı; değişimde sınırlı komşuluk | Onaylı (D-014–D-016) | T02c |
@@ -100,9 +100,9 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Enerji / zaman | Batarya = temel uçuş; yalnız dönüş zorunlu; Inspection 2 adım / 3 enerji | Onaylı (D-018) | T03a |
 | Çakışma | Çalışma irtifasında aynı hücre yasak; dönüş ayrı irtifada | Onaylı (D-019) | T03a |
 | Uçuş zinciri | Sonu olmayan dizi; rota eksiğin en yoğun olduğu yerden başlar, yönünü seçer | Onaylı (D-020–D-022, D-037) | T03b |
-| Bilgi | Yerel belief; konum, durum ve "taradım" yayını; süreli çağrı onu tetikleyen çekimin ölçümünü taşır | Onaylı (D-023–D-025, D-043); çağrının ölçüm taşıması **uygulanmadı** | T04/T08b |
+| Bilgi | Yerel belief; konum, durum ve "taradım" yayını; süreli çağrı onu tetikleyen çekimin ölçümünü taşır | Onaylı (D-023–D-025, D-043, D-045, D-046) | T04/T08b |
 | Olay tanımı | `\|s_d − s_(d−1)\| > 0,2`, iki yönde; etiket ödülde ve değerlendirmede, aktör görmez | Onaylı (D-029, D-030, D-032) | T06 |
-| Ödül | Tam ortak: gerçek hata maliyetindeki azalma + belirsizlik azalması (gerçek olay hücrelerinde daha ağır) − taranmamış hücre cezası − enerji | Biçim onaylı (D-044), ağırlıklar **öneri bekliyor**; kodda hâlâ D-030–D-033 ödülü var | T08c |
+| Ödül | Tam ortak: gerçek hata maliyetindeki azalma + belirsizlik azalması (gerçek olay hücrelerinde daha ağır) − taranmamış hücre cezası − enerji | Biçim onaylı (D-044), ağırlıklar **öneri bekliyor**; kodda ortak ödül var, iki yeni terim henüz yok | T08c |
 | Eylem kısıtları | Erken dönüş, isteğe bağlı bekleme ve taranmış yere tekrar Survey kapalı | Onaylı (D-034–D-036); dönüş koşulu bütün tarlaya genişler (D-042) | T06/T07/T08b |
 | Öğrenme | Ayrı actor, merkezi critic ve tek ortak getiri ile PPO (MAPPO) | Öneri | T10 |
 | Görselleştirme | Kayıttan oynayan tek HTML replay; gizli bilgi ayrı ve başta kapalı panelde; dashboard sonra | Onaylı (D-039–D-041); dashboard açık | T08/T16 |
@@ -364,7 +364,7 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **Doğrula:** Replay aynı kaydedilmiş episode'u yeniden canlandırır; gizli harita yalnız gözlemci/debug katmanındadır; çağrı ile alınma arasındaki gecikme görünür.
 - **İnceleme:** Kullanıcıya ilk çalışır demo ve görsel kontrol için onay noktası sun.
 
-#### [ ] T08b — Ortak çıkarlı ortam (0.4)
+#### [x] T08b — Ortak çıkarlı ortam (0.4)
 - **Kararlar:** D-042 (bölge yok, ortak oyun), D-043 (çağrı ölçüm taşır), D-045 (az bataryalı geçer, batarya yayınlanır), D-046 (bölge girdileri kalkar).
 - **Kod:** Dönüş maskesi bütün tarladaki taranmamış yere bakar. Çağrı, tetikleyen çekimin ölçümlerini taşır; alıcı bunları ölçüm kimliğiyle bir kez kendi haritasına işler. Ortak ödül varsayılan olur. Kayıt ve replay bölge dilinden arındırılır.
 - **Doğrula:** Çağrısız ölçüm diğer drone'un haritasını değiştirmez; çağrıdaki ölçüm bir adım gecikir ve iki kez sayılmaz; merkezi harita değişmez; iki ödül eşittir; dönüş her zaman mümkündür.
@@ -378,6 +378,7 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **İnceleme:** Aynı tarlalarda tam tarama, seçici inceleme ve her çağrıya gitme karşılaştırması.
 
 #### [ ] T08d — Baseline'ların ve replay senaryosunun yenilenmesi (0.4)
+- **Not:** Kendi yarısını bitirenin öteki yarıya geçmesi T08b'de eklendi; yeni dönüş kuralı bunu gerektiriyordu.
 - **Kod:** Şerit ve varyans politikaları bütün tarladaki taranmamış yeri görür: kendi tarafı bitince veya diğeri ayrılınca onun bıraktığı yere gidebilir. Yardım senaryosu yeni kurallara uyarlanır.
 - **Doğrula:** T07 testlerinin yeni kurala göre karşılıkları; T07 tablosu yeniden ölçülür.
 - **İnceleme:** Eski ve yeni tablo yan yana. T09'dan önce değişim modelinin yanlış alarmları kullanıcıya ayrıca sorulur.
@@ -598,7 +599,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041, 0.4 revizyonu D-042–D-044 ile kapandı. İlk eksik görev **T08b**'dir; yalnız §4'teki T08b kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041, 0.4 revizyonu D-042–D-044, T08b kararları D-045–D-046 ile kapandı. İlk eksik görev **T08c**'dir; yalnız §4'teki T08c kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 

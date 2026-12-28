@@ -185,6 +185,17 @@ def test_invalid_action_changes_nothing():
 # --- çakışma ---
 
 
+@pytest.mark.parametrize("batteries, blocked", [((40, 41), [1]), ((41, 40), [0]), ((40, 40), [1])])
+def test_the_drone_with_less_battery_goes_first(batteries, blocked):
+    """Hedef (5, 7) sol yarıda: eşitlikte A geçer, yoksa bataryası az olan (D-045)."""
+    f = flight()
+    place(f, 0, (5, 6))
+    place(f, 1, (5, 8))
+    for d, b in zip(f.drones, batteries):
+        d.battery = b
+    assert f.step((E, W_))[1] == blocked
+
+
 @pytest.mark.parametrize("y, a, b, acts, blocked", [
     (5, 6, 8, (E, W_), [1]),  # hedef (5, 7) A'nın bölgesi: B bekler
     (5, 7, 9, (E, W_), [0]),  # hedef (5, 8) B'nin bölgesi: A bekler
