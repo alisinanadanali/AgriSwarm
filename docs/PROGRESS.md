@@ -133,3 +133,18 @@
 - Açık sorunlar: (1) Bu yüzden düzgün rastgele politika T07'de zayıf bir baseline olur ve T10/T12'de öğrenme başlangıcını zorlaştırabilir; o görevlerde ele alınmalı. (2) Ödül geçicidir. (3) `state()` tek dizi değil, yapılı bir kayıttır. (4) T04'ün açık sorunları sürer.
 - Sıradaki görev: T06 — Karar riski ve general-sum ödül
 - Kullanıcı onayı: Onaylandı (2026-12-28), commit + push
+
+## T06 — Karar riski ve general-sum ödül
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-029–D-034 (ilk incelemede kullanıcı, ödülün erken dönüşe ittiğini fark etti; D-032–D-034 bunu düzeltir)
+- Değiştirilen dosyalar: `src/agriswarm/env/reward.py` (yeni), `src/agriswarm/env/parallel_env.py` (geçici ödül kalktı, erken dönüş kapandı), `src/agriswarm/env/scenario.py` (`true_change`), `src/agriswarm/env/change.py`, `src/agriswarm/env/observation.py`, `scripts/plot_call.py`, `configs/*.yaml` (`reward`), `tests/test_reward.py` (yeni), `tests/test_parallel_env.py`, `scripts/show_reward.py` (yeni), `scripts/rollout.py`, `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe -m pytest -q <dosya>` (on test dosyası paralel, `OPENBLAS_NUM_THREADS=1`)
+  - `.venv/Scripts/python.exe scripts/show_reward.py --config configs/experiment.yaml --seed 100000 --flights 5`
+- Test sonucu (gerçek): 319 passed. T05'in geçici ödüle, serbest dönüşe ve yalnız kötüleşme yönündeki çağrıya bağlı testleri yeni kurallara göre değiştirildi.
+- Örnek çıktı (experiment, seed 100000, temel uçuş): üç sakin uçuşta ödül drone başına +53 ile +66; 79 olay hücreli iyileşmede A +365,6, B +482,6; 88 olay hücreli kötüleşmede A +466,5, B +864,5.
+- Ölçüm (geçici betikler, doğrulama seed'leri, 186 tam taranmış uçuş, son ödülle): en riskli 5 hücreyi incelemek yaklaşık 3,4 puan kazandırır (karar 3,2 ± 0,8, bilgi 0,3); elle yazılmış yardımın taramadan bıraktığı 186 hücrenin ortalama değeri 10,7 puandır (karar 6,3, bilgi 4,4).
+- Ölçüm (experiment, 200 rastgele uçuş, erken dönüş kapalı): uçuş medyan 1017 adım sürer (önce 10), tarlanın ortalama %8'i taranır.
+- Açık sorunlar: (1) Ödül hâlâ olaylı ve sakin uçuş arasında çok oynar; olağan gelişimde ortalama eksidir. İyileşmeler az yakalanır (%39), nedeni incelenmedi. (2) Yanlış alarmların kaynağı (eğilim terimi yok, D-013; olay karışımı) düzeltilmedi. (3) T03b'nin "yakalama oranları ölçülmedi" maddesi bu ölçümle kapandı; ölçüm yalnız tam taranmış uçuşlardadır.
+- Sıradaki görev: T07 — Random, sabit şerit ve varyans odaklı baseline'lar
+- Kullanıcı onayı: Onaylandı (2026-12-28), commit + push

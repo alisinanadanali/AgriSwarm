@@ -1,7 +1,7 @@
 """T04 inceleme çıktısı: çağrı öncesi, sırası ve sonrasında kim ne biliyor?
 
 İki drone da temel uçuşu izler; yardım veya politika yoktur. A'nın çağrı kuralı yalnız
-gösterim içindir: olay olasılığı 0,9'u geçen ilk pozitif sürprizde bir kez çağırır.
+gösterim içindir: olay olasılığı 0,9'u geçen ilk ölçümde (iki yönde de) bir kez çağırır.
 
 Kullanım:
     python scripts/plot_call.py --config configs/experiment.yaml --seed 42
@@ -82,8 +82,8 @@ def main() -> None:
         map_s += time.perf_counter() - start
         if call is None:
             prob = info.views[0].belief.event_prob
-            hits = [k for k in inn if k.z > 0 and prob[k.id.y, k.id.x] > 0.9]
-            pending = max(hits, key=lambda k: k.z, default=None)
+            hits = [k for k in inn if prob[k.id.y, k.id.x] > 0.9]
+            pending = max(hits, key=lambda k: abs(k.z), default=None)
 
     print(f"uçuş {season.flight + 1}, gizli tür (yalnız debug): {season.kind}, {flight.t} adım")
     print(f"süre: harita güncelleme {map_s:.1f} s, iki drone'un gözlemi {obs_s:.1f} s")

@@ -1,7 +1,7 @@
 """T05 inceleme çıktısı: iki drone ile kısa, okunabilir terminal rollout.
 
 İki drone temel uçuşu izler. A, çağrı seçeneği ilk açıldığında bir kez çağırır; bu yalnız
-gösterimdir, politika değildir. Ödül geçicidir (T06'da değişecek).
+gösterimdir, politika değildir.
 
 Kullanım:
     python scripts/rollout.py --config configs/debug.yaml --seed 1 --steps 10
@@ -27,7 +27,7 @@ def main() -> None:
     obs, _ = env.reset(seed=args.seed)
     plans = [home_tasks(*env.shape, i, env.sensor.footprint[SURVEY]) for i in (0, 1)]
     called, call_seen = False, VECTOR_FIELDS.index("call")
-    print(" t  drone    eylem    konum     batarya  bildiği taranmış  çağrı             geçici ödül")
+    print(" t  drone    eylem    konum     batarya  bildiği taranmış  çağrı             ödül")
     for _ in range(args.steps):
         if not env.agents:
             break
@@ -47,7 +47,7 @@ def main() -> None:
             else:
                 note = "etkin çağrı var" if obs[name]["vector"][call_seen] else "-"
             print(f"{t:>2}  {name}  {Action(actions[name][0]).name:<7}  {str(d.pos):<9} {d.battery:>7}  "
-                  f"{env.info.views[i].scanned.sum():>16}  {note:<17} {reward[name]:.4f}")  # fmt: skip
+                  f"{env.info.views[i].scanned.sum():>16}  {note:<17} {reward[name]:+.2f}")  # fmt: skip
     print(f"\nadım {env.flight.t}, merkezde taranmış {env.info.central.covered.sum()} hücre, "
           f"episode {'sürüyor' if env.agents else 'bitti'}")  # fmt: skip
 

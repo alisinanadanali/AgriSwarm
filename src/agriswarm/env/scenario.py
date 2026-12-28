@@ -246,6 +246,7 @@ class Season:
         self.kind: str | None = None  # bugüne gelen aralığın türü; ilk uçuşta yok
         self.base = generate_field(fc, seed).stress
         self.truth = self.base.copy()
+        self.true_change = np.zeros_like(self.truth)  # w = s_d - s_(d-1); ilk uçuşta 0
 
     @property
     def day(self) -> float:
@@ -264,7 +265,8 @@ class Season:
             s += rng.uniform(*cfg.patch_amplitude) * _patch(rng, fc)
         elif self.kind == RECOVERY:
             s -= rng.uniform(*cfg.recovery_fraction) * (self.truth - self.base)
-        self.truth = np.clip(s, 0.0, 1.0)
+        old, self.truth = self.truth, np.clip(s, 0.0, 1.0)
+        self.true_change = self.truth - old
 
     def observe(
         self, cfg: SensorConfig, *, t: int, drone: int, mode: int, y: int, x: int

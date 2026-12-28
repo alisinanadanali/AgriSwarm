@@ -101,8 +101,9 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Çakışma | Çalışma irtifasında aynı hücre yasak; dönüş ayrı irtifada | Onaylı (D-019) | T03a |
 | Uçuş zinciri | Sonu olmayan dizi; rota eksiğin en yoğun olduğu yerden başlar | Onaylı (D-020–D-022) | T03b |
 | Bilgi | Yerel belief; konum, durum ve "taradım" yayını; süreli çağrı; ham ölçüm paylaşılmaz | Onaylı (D-023–D-025) | T04 |
-| Olay tanımı | `s_d − s_(d−1) > δ`; etiket yalnız değerlendirmede | Öneri | T06 |
-| Ödül | Karar riskindeki azalma: `α G + β G_i − λ E_i` | Öneri | T06 |
+| Olay tanımı | `\|s_d − s_(d−1)\| > 0,2`, iki yönde; etiket ödülde ve değerlendirmede, aktör görmez | Onaylı (D-029, D-030, D-032) | T06 |
+| Ödül | Gerçek hata maliyetindeki azalma + 0,1 × belirsizlik azalması: `α G + β G_i − λ E_i`; 0,5 / 0,5 / 0,01 | Onaylı (D-030, D-031, D-033) | T06 |
+| Erken dönüş | Kendi bölgesi taranınca veya batarya yalnız dönüşe yetince açılır | Onaylı (D-034) | T06 |
 | Öğrenme | Ayrı actor, merkezi ve ayrı getirili critic ile PPO | Öneri | T10 |
 | Görselleştirme | Önce Matplotlib/animasyon; web arayüzü sonra | Kısmen (D-001) | T08/T16 |
 
@@ -121,7 +122,7 @@ Bir değer onaylandığında `configs/` içindeki yapılandırmaya ve karar gün
 | `μ`, `P` | bugünkü ölçümlerle güncellenen tahmin ve kovaryans/varyans |
 | `w = s_d − s_(d−1)` | iki tarih arasındaki değişim |
 | `H`, `R` | ölçümün gördüğü alan; sensör gürültü varyansı |
-| `p` | modelin `w > δ` olasılık tahmini |
+| `p` | modelin `\|w\| > δ` olasılık tahmini (D-032) |
 
 ### State, observation, action ayrımı
 
@@ -129,13 +130,13 @@ Bir değer onaylandığında `configs/` içindeki yapılandırmaya ve karar gün
 - **İzinli geçmiş:** `d` öncesindeki ölçümler ve o anda bilinen bağlam (tarih aralığı gibi). Eksik ölçüm eksik olarak görünür.
 - **Belief map:** Hücre başına tahmin, varyans, son ölçüm zamanı, ölçüm sayısı ve bugünkü doğrudan kapsama maskesi ayrı alanlardır. Geçmişten veya komşudan gelen bilgi kapsama maskesini ve ölçüm sayısını değiştirmez.
 - **Local observation oᵢ:** Drone'un kendi konumu, bataryası, kendi bölgesinde kalan taranmamış yer, yerel belief'i ve kendisine **ulaşmış** mesajlar. Gizli harita, gelecekteki ölçümler, diğer drone'un özel bilgisi, önceki ödül ve merkezi değerlendirme haritası actor'a verilmez.
-- **Merkezi değerlendirici:** İki drone'un bugünkü tekil ölçümleri ile izinli geçmişin birleşiminden oluşan ortak tahmin haritası. Eğitim ödülü bununla hesaplanır, aktörlere açılmaz.
+- **Merkezi değerlendirici:** İki drone'un bugünkü tekil ölçümleri ile izinli geçmişin birleşiminden oluşan ortak tahmin haritası. Eğitim ödülü bu haritanın alarmlarıyla hesaplanır, aktörlere açılmaz.
 - **Centralized training state s:** İki etmenin gözlemleri, izinli birleşik belief ve görev durumu. İlk sürümde critic'e de gerçek stres haritası verilmez; privileged-critic ayrı ablasyondur. Execution'da critic kullanılmaz.
 - **Action mask:** Sınırlar, batarya ve dönüşle hesaplanır; çakışma adım içinde çözülür, maskeye girmez. Maske gizli gerçekliği veya diğer ajanın özel bilgisini kullanmaz ve sızdırmaz.
 
 ### Karar riski ve ödül taslağı
 
-Olay tanımı ortaktır ve sabittir: `w > δ` (yeni kötüleşme). Gerçek etiket yalnız dış değerlendirmededir. Model kendi `p` tahminini üretir; `z` değeri doğruluk etiketi yapılmaz. Kalıcı yüksek stres (`s_(d−1)` zaten yüksek) ayrı raporlanır.
+Olay tanımı ortaktır ve sabittir: `|w| > δ` (kötüleşme veya olağan dışı iyileşme, D-032), `δ = 0,2`, `C_FN = 10`, `C_FP = 1` (D-029). Gerçek etiketi yalnız ödül hesabı ve dış değerlendirme kullanır (D-030); aktör, maske ve critic girdisi görmez. Model kendi `p` tahminini üretir; `z` değeri doğruluk etiketi yapılmaz. Kalıcı yüksek stres (`s_(d−1)` zaten yüksek) ayrı raporlanır.
 
 ```math
 L(p) = \min(C_{FN}\, p,\; C_{FP}\,(1-p))
@@ -145,13 +146,15 @@ L(p) = \min(C_{FN}\, p,\; C_{FP}\,(1-p))
 r_i(t) = \alpha\, G(t) + \beta\, G_i(t) - \lambda\, E_i(t)
 ```
 
-- `G`: ortak tahmin haritasında bütün hücrelerin `L(p)` toplamındaki önce − sonra farkı. `G_i`: aynı farkın `i`'nin bölgesindeki kısmı, katkıyı hangi drone yaparsa yapsın. `E_i`: kendi hareket, ölçüm, bekleme ve mod değiştirme maliyeti.
+- `G`: ortak tahmin haritasının verdiği alarmların **gerçek** hata maliyetindeki önce − sonra farkı (D-030): kaçırılan olay hücresi `C_FN`, yanlış alarm `C_FP`. Buna `0,1 ×` belirsizlik azalması (varyansın başlangıca oranı) eklenir (D-033); olay çıkmayan yerde de tarama değerlidir. Alarm, `L(p)`'yi en küçük yapan karardır (`p > C_FP / (C_FN + C_FP)`). `G_i`: aynı farkın `i`'nin bölgesindeki kısmı, katkıyı hangi drone yaparsa yapsın. `E_i`: kendi hareket, ölçüm, bekleme ve mod değiştirme maliyeti.
 - `G = G_A + G_B` olduğundan bir hücredeki kazanç bölge sahibi için `α + β`, diğeri için `α` ile ağırlıklanır. Bu kasıtlı bir teşvik tasarımıdır, bilginin iki kez üretilmesi değildir. `G` ile `G_i` aynı birimde tutulur, ayrı ayrı normalize edilmez.
 - Aynı adımdaki iki drone'un ölçümleri önce birleştirilir, ortak kazanç **bir kez** hesaplanır.
 - Beklenen kazanç negatif olmaz, fakat **gerçekleşen** fark negatif olabilir (ölçüm belirsizliği artıran yönde sonuçlanabilir). Tek yönlü kırpma yapılmaz.
 - İleti göndermek, çağrı kabul etmek, sınır geçmek ve bir anomaliyi tekrar görmek için otomatik bonus yoktur.
-- Güvenli dönüş cezaya bırakılmaz, sert kısıttır (T03a). Tam tarama zorunlu değildir; eksik bırakmanın bedeli bakılmayan hücrelerde kalan karar riskidir.
+- Güvenli dönüş cezaya bırakılmaz, sert kısıttır (T03a). Erken dönüş kapalıdır (D-034). Tam tarama zorunlu değildir: batarya yardıma harcanabilir; eksik bırakmanın bedeli bakılmayan hücrelerde kalan karar riskidir.
 - Her bileşen ayrı loglanır; ağırlıklar kullanıcı onayından sonra config'e yazılır.
+
+**Model riski kontrolü (0.2 ödülü):** `G` yerine `L(p)` toplamındaki azalma. Gizli etiketi kullanmaz; ancak anomali bulmak modelin riskini yükselttiğinden en çok sakin uçuşu ödüllendirir (D-030).
 
 **Kontrol ödülü (eski 0.1 ödülü):** `G` yerine normalize belirsizlik azalması. Kontrol olarak kalır, çünkü sabit gürültülü doğrusal Gauss güncellemesinde varyans kazancı ölçülen **değere** bağlı değildir. Aynı başlangıç varyansı ve aynı geometri, sıradan ve endişe verici ölçümde aynı ödülü verir.
 
@@ -326,11 +329,12 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 
 ### Faz II — Teşvikleri ve simülasyonu görünür yap
 
-#### [ ] T06 — Karar riski ve general-sum ödül
-- **Sor:** Olay eşiği `δ` ve `C_FN`/`C_FP` oranı? `α`, `β`, `λ` başlangıç değerleri? Eğitim sinyali gerçekleşen risk farkı mı (öneri), belirsizlik azalması mı (kontrol)?
-- **Kod:** §2'deki `p`, `L(p)`, `G`, `G_i`, `E_i`, `ΔU_i` ve `W` tanımlarını ortamdan ayrı, saf ve test edilebilir fonksiyonlar olarak yaz. `p`, iki tarihin belirsizliğini ve aralarındaki ilişkiyi hesaba katar; bugünkü ve önceki tahminin varyansları bağımsızmış gibi toplanmaz (T02c'deki `w` posterior'u bunu sağlar). Genel toplamlı, tam ortak ve eski belirsizlik ödülü ayrı modlardır. Merkezi değerlendiricinin bilgi seti §2'deki tanımla sabittir.
-- **Doğrula:** S1–S3 tablosu birebir; r_A ≠ r_B olabilir; eşzamanlı ölçümde ortak kazanç bir kez sayılır; `G = G_A + G_B`; negatif gerçekleşen fark korunur; aynı varyans, farklı değer örneğinde kontrol ödülü eşit, risk ödülü farklı; tam ortak modda ödüller eşit; aktör girdisinde ödül veya maske üzerinden sızıntı yok; ödül kodu gerçek etikete erişmez.
+#### [x] T06 — Karar riski ve general-sum ödül
+- **Kararlar:** D-029 (olay ve hata maliyeti), D-030 (ödül sinyali), D-031 (ağırlıklar), D-032 (çift yönlü olay), D-033 (bilgi değeri), D-034 (erken dönüş).
+- **Kod:** §2'deki `p`, `L(p)`, `G`, `G_i`, `E_i`, `ΔU_i` ve `W` tanımlarını ortamdan ayrı, saf ve test edilebilir fonksiyonlar olarak yaz. `p`, iki tarihin belirsizliğini ve aralarındaki ilişkiyi hesaba katar; bugünkü ve önceki tahminin varyansları bağımsızmış gibi toplanmaz (T02c'deki `w` posterior'u bunu sağlar). Genel toplamlı ve tam ortak ödül ayrı modlardır; gerçek hata, model riski ve eski belirsizlik ayrı sinyallerdir. Merkezi değerlendiricinin bilgi seti §2'deki tanımla sabittir.
+- **Doğrula:** S1–S3 tablosu birebir; r_A ≠ r_B olabilir; eşzamanlı ölçümde ortak kazanç bir kez sayılır; `G = G_A + G_B`; negatif gerçekleşen fark korunur; aynı varyans, farklı değer örneğinde kontrol ödülü eşit, risk ödülü farklı; tam ortak modda ödüller eşit; aktör girdisinde ödül veya maske üzerinden sızıntı yok; gerçek etiketi yalnız `error_cost` sinyali kullanır.
 - **İnceleme:** S1–S3'te bileşenler, ΔU_A/ΔU_B ayrışması ve ΔW.
+- **Durum:** Onaylandı (D-029–D-034).
 
 #### [ ] T07 — Random, sabit şerit ve varyans odaklı baseline'lar
 - **Sor:** Şerit yönü ve başlangıcı (T03a'daki temel uçuş ile aynı mı)? Baseline'lar hangi izinli bilgileri kullansın?
@@ -421,7 +425,7 @@ Aynı beklenen karar değeri politikası (B2c), yalnız iki bileşen değişir:
 | M01 | Yok | Var |
 | M11 | Var | Var |
 
-Geçmişsiz kollar da aynı `w > δ` olay tanımını kullanır; bilinmeyen `s_(d−1)` nüfus öncülüyle (ortalama ve geniş varyans) temsil edilir.
+Geçmişsiz kollar da aynı `|w| > δ` olay tanımını kullanır; bilinmeyen `s_(d−1)` nüfus öncülüyle (ortalama ve geniş varyans) temsil edilir.
 
 ### 5.2 Çağrı kolları (H5)
 
@@ -468,7 +472,7 @@ Metrikler öncelik sırasındadır. İlk grup sağlanmadan diğerleri başarı s
 | Grup | Metrik | Açıklama |
 |---|---|---|
 | 1. Görev | Güvenli dönüş, doğrudan kapsama, tekrar taranan hücre | Dönüş her zaman sağlanmalıdır. Kapsama bir başarı eşiği değil, ödünleşimin ölçülen bedelidir; bölge ve tüm arazi için ayrı. |
-| 2. Olay | Kaçırılan yeni kötüleşme, yanlış alarm, ortak hata maliyeti | Dış etiket `w > δ`, sabit `C_FN`/`C_FP`. Kalıcı yüksek stres ayrı satırda. |
+| 2. Olay | Kaçırılan yeni kötüleşme, yanlış alarm, ortak hata maliyeti | Dış etiket `\|w\| > δ`, sabit `C_FN`/`C_FP`; kötüleşme ve iyileşme ayrı raporlanır. Kalıcı yüksek stres ayrı satırda. |
 | 2. Olay | `p` kalibrasyonu | Güvenilirlik eğrisi/Brier skoru; doğrudan ölçülen ve ölçülmeyen hücreler ayrı. |
 | 2. Olay | Yama sınırı başarısı | D-007 nedeniyle nominal merkez değil, gerçekleşen olay alanı kullanılır (warp ve doku merkezi kaydırır). |
 | 3. Harita | MAE/RMSE, toplam belirsizlik azalması | Gözlemlenmiş ve tüm alan ayrı; ortak haritada çifte sayım yok. |
@@ -559,7 +563,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028 ile kapandı. İlk eksik görev **T06**'dır; yalnız §4'teki T06 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034 ile kapandı. İlk eksik görev **T07**'dir; yalnız §4'teki T07 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 
@@ -637,7 +641,7 @@ Kullanıcı kararıyla (D-017–D-020). 0.2'nin aşağıdaki kaydı tarihsel ola
 | V5 | Değişimde yerel Gauss karışımı, ilişki uzunluğu, 16 ölçüm sınırı | T02c — onaylandı (D-014–D-016) |
 | V6 | Üsler, maliyetler, batarya, çakışma ve dönüş kuralı | T03a — onaylandı (D-017–D-020) |
 | V7 | Bir adım mesaj gecikmesi; uçuş içi ön değerlendirme mümkün | T04 — gecikme onaylandı (D-024) |
-| V8 | `δ`, `C_FN`, `C_FP`, `α`, `β`, `λ` | T06 |
+| V8 | `δ`, `C_FN`, `C_FP`, `α`, `β`, `λ` | T06 — onaylandı (D-029, D-031) |
 | V9 | Önce otomatik bildirim, sonra öğrenilen talep | T10/T13 |
 | V10 | 2 × 2 matrisin T09 sonrasında pilot koşulması | T09 |
 

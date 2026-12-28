@@ -145,7 +145,7 @@
 - Etkilenen config/dosya: `configs/*.yaml` (`drone`), `src/agriswarm/env/drone.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: Tek sert kısıt dönüştür. Rüzgâr gibi rastgele kayıp yoktur; eklenirse rezerv gerekir. Her adım en az 1 enerji harcadığından ayrı süre sınırı yoktur.
 
-### D-019 | 2026-12-28 | T03a
+### D-019 | 2026-12-28 | T03a — **erken dönüş D-034 ile kapatıldı**
 - Karar: Çakışma ve dönüş
 - Kullanıcının seçimi: Çalışma irtifasında aynı hücre yasak. Ortak hedefte bölge sahibi geçer, diğeri bekler (1 adım, 1 enerji). Dönüş, drone'a özgü irtifada yapılır ve engellenmez
 - Alternatif: Farklı sabit irtifalar (yasaksız); yasağın dönüşte de geçerli olması (rezerv gerektirir)
@@ -209,7 +209,7 @@
 - Etkilenen config/dosya: `src/agriswarm/env/parallel_env.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: Yerde beklemenin eylemi RETURN'dür (tek geçerli eylem). T10/T11'de inmiş drone'un seçeneksiz adımları actor güncellemesine katılmamalıdır.
 
-### D-027 | 2026-12-28 | T05
+### D-027 | 2026-12-28 | T05 — **çağrının yönü D-032 ile değişti**
 - Karar: Çağrı eylemi
 - Kullanıcının seçimi: Her adımda iki ayrı seçim: uçuş eylemi (8) ve çağrı (gönder / gönderme). Çağrı enerji ve adım harcamaz, ödül getirmez. Konusunu ortam seçer: son çekimde kötüleşme yönündeki en yüksek olay olasılıklı hücre; yoksa çağrı kapalıdır. Ayrı kabul eylemi yoktur
 - Alternatif: Bir adım harcayan 9. eylem
@@ -224,3 +224,51 @@
 - Gerekçe: Sonu olmayan dizi (D-022) korunur, episode tek uçuş kalır (D-020).
 - Etkilenen config/dosya: `src/agriswarm/env/parallel_env.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: Bir tarlada kaç uçuş yapılacağı T12'de sorulur. İlk reset seed ister; yarım uçuştan seed'siz geçilemez; uçulmamış uçuşta `reset()` aynı uçuşu verir.
+
+### D-029 | 2026-12-28 | T06 — **olay D-032 ile çift yönlü oldu; aşağıdaki sayılar yalnız kötüleşme içindir**
+- Karar: Olay eşiği ve hata maliyeti
+- Kullanıcının seçimi: Olay `w > 0,2`; `C_FN = 10`, `C_FP = 1`. Alarm eşiği bundan çıkar: `p > 1/11`
+- Alternatif: `δ = 0,3` (yanlış alarm az, ama olay hücreleri yarıya iner)
+- Gerekçe: Tam taranmış 240 uçuşta (60 tarla, doğrulama seed'leri) olay hücrelerinin %98'i yakalanır, uçuş başına 84 yanlış alarm hücresi (%1,8) çıkar. Olağan gelişimde 0,2'yi geçen hücre yoktu. `δ = 0,1`'de model gerçekte olandan 3,6 kat fazla olay bekler.
+- Etkilenen config/dosya: `configs/*.yaml` (`reward`), `src/agriswarm/env/reward.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Senaryo büyüklükleri (D-012, D-022) veya değişim modeli (D-015, D-016) değişirse yeniden ölçülür. Oran 10 bir tercihtir, tarımsal maliyet kalibrasyonu değildir.
+
+### D-030 | 2026-12-28 | T06 — **D-033 ile bilgi değeri eklendi**
+- Karar: Ödül sinyali
+- Kullanıcının seçimi: Ortak haritanın alarmlarının **gerçek** hata maliyetindeki azalma (yol haritası 0.2'nin model riski yerine)
+- Alternatif: Modelin kendi riskindeki azalma (`model_risk`); kontrol olarak yazıldı. Eski belirsizlik ödülü (`variance`) de kontroldür
+- Gerekçe: Bir tam taramanın ortalama kazancı ikisinde yaklaşık aynıdır (model 80, gerçek 79; 168 uçuş), fakat yeni kötüleşme olan uçuşlarda model 38, gerçek 512; olmayanlarda model 92, gerçek −48. Model riski anomali bulmayı cezalandırır.
+- Etkilenen config/dosya: `src/agriswarm/env/reward.py`, `src/agriswarm/env/parallel_env.py`, `src/agriswarm/env/scenario.py` (`Season.true_change`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Ödül gizli gerçeği kullanır; gözlem, maske, `infos` ve merkezi state'e girmez, gerçek tarlada hesaplanamaz. Uçuştan uçuşa çok oynar; öğrenme gürültülü çıkarsa T12'de yeniden bakılır.
+
+### D-031 | 2026-12-28 | T06
+- Karar: Ödül ağırlıkları
+- Kullanıcının seçimi: `α = 0,5`, `β = 0,5`, `λ = 0,01`
+- Alternatif: `λ = 0,05` (tam batarya 57 puan; ortalama uçuş kazancını, drone başına yaklaşık 59, neredeyse sıfırlar)
+- Gerekçe: `λ = 0,01`'de tam batarya 11,4 puandır; enerji yalnız boşa uçmayı caydırır, yardımın bedeli taranmadan kalan yer olarak kalır.
+- Etkilenen config/dosya: `configs/*.yaml` (`reward`)
+- Geçerlilik / yeniden gözden geçirme koşulu: `α`/`β` H2 için, `λ` ayrı deneyde değiştirilir. S1–S3 tablosu elle hesap için `λ = 1` kullanır. `W`'nin enerji fiyatı T14'te sabitlenir.
+
+### D-032 | 2026-12-28 | T06
+- Karar: Çift yönlü olay (kullanıcının önerisi)
+- Kullanıcının seçimi: Stres iki uçuş arasında 0,2'den fazla artarsa **veya azalırsa** olaydır; iki yönde aynı maliyetler. Çağrı, son çekimde olay olasılığı en yüksek hücre içindir; yönü `z`'nin işareti söyler
+- Alternatif: İyileşmeyi kaçırmanın bedelini düşürmek (örneğin 5)
+- Gerekçe: Tahminden olağan dışı sapmaların hepsi incelemeye değer. Olay içeren uçuşların payı %26'dan %39'a çıkar (186 uçuş, doğrulama seed'leri).
+- Etkilenen config/dosya: `src/agriswarm/env/reward.py`, `src/agriswarm/env/change.py` (`prob_change_beyond`), `src/agriswarm/env/parallel_env.py`, `src/agriswarm/env/observation.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Tam taramada kötüleşme hücrelerinin %97'si, iyileşme hücrelerinin yalnız %39'u yakalanır; nedeni incelenmedi. Yanlış alarm uçuş başına 80'den 93 hücreye çıkar. Uygulama ayrıntıları: çağrı seçeneği her yeni çekimden sonra açılır; kaba özetteki `max_w_mean` katmanı `max_abs_w` oldu (D-025).
+
+### D-033 | 2026-12-28 | T06
+- Karar: Bilgi toplamanın değeri
+- Kullanıcının seçimi: Ödüle, haritadaki belirsizlik azalması (hücre varyansının başlangıca oranı) 0,1 ağırlıkla eklenir
+- Alternatif: Taranan her yeni hücreye sabit puan
+- Gerekçe: D-030'un ödülü sakin uçuşta taramaya değer vermiyordu (uçuşların %74'ünde ödül eksiydi); bu bir tasarım hatasıydı. Çift yönlü olayla %67, bilgi değeriyle %20'ye iner. Bir önceki uçuşta atlanan hücre 0,24, taranmış hücre 0,21, aynı uçuşta ikinci tarama 0,14 kazandırır (ağırlıksız).
+- Etkilenen config/dosya: `configs/*.yaml` (`info_weight`), `src/agriswarm/env/reward.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Olağan gelişimde ortalama hâlâ eksidir (−32), çünkü yanlış alarmlar yoğundur. `W` bilgi değerini içermez.
+
+### D-034 | 2026-12-28 | T06
+- Karar: Erken dönüş
+- Kullanıcının seçimi: RETURN, drone'un kendi bölgesi bildiği kadarıyla tamamen taranınca veya batarya yalnız dönüşe yetince açılır
+- Alternatif: Dönüşü serbest bırakıp yalnız ödülle caydırmak
+- Gerekçe: Erken dönmek hiçbir koşulda anlamlı değildir. Bataryayı yardıma harcayıp kendi bölgesinde yer bırakmak serbest kalır; araştırılan karar budur.
+- Etkilenen config/dosya: `src/agriswarm/env/parallel_env.py` (`action_mask`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Kural ortamdadır; `Flight` fiziksel olarak dönüşü hep kabul eder, `follow` da dönüş önerebilir. T07 politikaları maskeye uymalıdır.

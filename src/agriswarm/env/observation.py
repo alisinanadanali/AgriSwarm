@@ -25,7 +25,7 @@ from agriswarm.env.sensor import SURVEY, MeasurementId, Observation
 
 STATUSES = (WORKING, RETURNING, LANDED)
 WINDOW_LAYERS = ("in_grid", "own_zone", "scanned", "missed", "w_mean", "w_std", "event_prob")
-COARSE_LAYERS = ("unscanned", "missed", "max_w_mean", "max_event_prob")
+COARSE_LAYERS = ("unscanned", "missed", "max_abs_w", "max_event_prob")
 CENTRAL_LAYERS = ("scanned", "missed", "w_mean", "w_std", "event_prob")
 VECTOR_FIELDS = (
     "y", "x", "battery", "home_distance", "returning", "landed", "inspecting", "own_zone_unscanned",
@@ -66,7 +66,7 @@ class Call(NamedTuple):
 
     event: MeasurementId
     t: int  # gönderildiği adım
-    z: float  # işaretli sapma; pozitif: beklenenden kötü
+    z: float  # işaretli sapma; pozitif: beklenenden kötü, negatif: beklenenden iyi
     event_prob: float  # gönderenin haritasındaki olay olasılığı; yönü z söyler
     expires: int  # görülebileceği son karar adımı
 
@@ -226,7 +226,7 @@ class TeamInfo:
         coarse = np.stack([
             block(~scanned).mean((1, 3)),
             block(missed).mean((1, 3)),
-            block(w_mean).max((1, 3)),
+            block(np.abs(w_mean)).max((1, 3)),
             block(event).max((1, 3)),
         ]).astype(np.float32)  # fmt: skip
 
@@ -256,4 +256,3 @@ class TeamInfo:
         maps = np.stack([b.covered, _squash(self.missed), b.w_mean, np.sqrt(b.w_var), b.event_prob])
         actors = tuple(self.actor_obs(i, d) for i, d in enumerate(flight.drones))
         return CentralState(actors, maps.astype(np.float32), self.t / max(self.capacity))
-

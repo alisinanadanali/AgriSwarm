@@ -7,9 +7,13 @@ adımı enerji harcadığından batarya uçuşu bitirir (D-018), ``truncations``
     reset(seed=s)   yeni tarla: ``n_past`` tam geçmiş uçuş, sonra oyun
     reset()         aynı tarlanın bir sonraki uçuşu; tahmin ve eksikler taşınır
 
+Erken dönüş kapalıdır: RETURN, drone'un kendi bölgesi bildiği kadarıyla tamamen taranınca veya
+batarya yalnız dönüşe yetince açılır. Drone bataryasını yine de yardıma harcayabilir.
+
 Eylem: [uçuş eylemi (Action), çağrı (0/1)]. Çağrı enerji ve adım harcamaz.
 
-ÖDÜL GEÇİCİDİR (``placeholder_reward``); gerçek ödül T06'dadır.
+Ödül T06'dadır (``reward.py``). Ana ödül gizli gerçeği kullanır, ama yalnız ödül olarak döner;
+gözlemlere, maskelere ve ``infos``'a girmez.
 """
 
 from typing import NamedTuple
@@ -31,6 +35,7 @@ from agriswarm.env.observation import (
     ObservationConfig,
     TeamInfo,
 )
+from agriswarm.env.reward import RewardConfig, cost_map, rewards, zone_sums
 from agriswarm.env.scenario import ScenarioConfig, Season, split_of
 from agriswarm.env.sensor import SURVEY, Observation, SensorConfig
 
@@ -43,12 +48,10 @@ class StepRecord(NamedTuple):
     actions: tuple[Action | None, ...]  # inmiş drone: None
     blocked: tuple[int, ...]
     calls: tuple
-    new_cells: int
-
-
-def placeholder_reward(new_cells: int, field_cells: int) -> float:
-    """GEÇİCİ: bu adımda ilk kez taranan hücrelerin tarladaki payı, iki drone'a eşit."""
-    return new_cells / field_cells
+    new_cells: int  # bu adımda ilk kez taranan hücre
+    gain: tuple[float, float]  # karar maliyetindeki azalma, bölge A ve B
+    info_gain: tuple[float, float]  # ağırlıklı belirsizlik azalması, bölge A ve B
+    energy: tuple[int, int]  # E_A, E_B
 
 
 class AgriSwarmEnv(ParallelEnv):
@@ -61,6 +64,7 @@ class AgriSwarmEnv(ParallelEnv):
         self.drone = DroneConfig.from_dict(raw["drone"])
         self.change = ChangeConfig.from_dict(raw["change"])
         self.obs_cfg = ObservationConfig.from_dict(raw["observation"])
+        self.reward = RewardConfig.from_dict(raw["reward"])
         self.prior = BeliefConfig.from_dict(raw["belief"])
         self.q = float(raw["belief"]["process_var_per_day"])
         self.shape = (self.field.height, self.field.width)
@@ -113,6 +117,7 @@ class AgriSwarmEnv(ParallelEnv):
         self._observations: list[Observation] = []
         self._last_shot: list[list[Innovation]] = [[], []]  # henüz çağrısı yapılmamış son çekim
         self.last_step: StepRecord | None = None
+        self._cost = self._cost_map()
         self.agents = list(AGENTS)
         return self._observe(), {a: {} for a in AGENTS}
 
@@ -145,6 +150,7 @@ class AgriSwarmEnv(ParallelEnv):
             calls.append(self.info.make_call(i, self.call_candidate(i)) if call else None)
 
         covered = int(self.info.central.covered.sum())
+        battery = [d.battery for d in self.flight.drones]
         shots, blocked = self.flight.step(moves)
         obs = [o for s in shots for o in self._season.observe(self.sensor, **s._asdict())]
         innovations = self.info.advance(self.flight, shots, obs, calls)
@@ -156,36 +162,45 @@ class AgriSwarmEnv(ParallelEnv):
                 self._last_shot[i] = innovations[i]
 
         new_cells = int(self.info.central.covered.sum()) - covered
-        self.last_step = StepRecord(tuple(moves), tuple(blocked), tuple(calls), new_cells)
-        reward = placeholder_reward(new_cells, self.shape[0] * self.shape[1])
+        gains = np.zeros((2, 2))  # (karar, bilgi) x (A, B)
+        if obs:  # harita yalnız ölçümle değişir; iki drone'un ölçümleri birlikte sayılır
+            cost = self._cost_map()
+            gains = zone_sums(self._cost - cost, self.info.zones)
+            self._cost = cost
+        energy = tuple(b - d.battery for b, d in zip(battery, self.flight.drones))
+        self.last_step = StepRecord(tuple(moves), tuple(blocked), tuple(calls), new_cells, *map(tuple, gains.tolist()), energy)
         done = self.flight.done
         if done:
             self.agents = []
         return (
             self._observe(),
-            {a: reward for a in AGENTS},
+            dict(zip(AGENTS, rewards(gains.sum(0), energy, self.reward))),
             {a: done for a in AGENTS},
             {a: False for a in AGENTS},
             {a: {} for a in AGENTS},
         )
 
+    def _cost_map(self) -> np.ndarray:
+        return cost_map(self.info.central, np.abs(self._season.true_change) > self.reward.delta, self.reward)
+
     # --- drone'un seçenekleri ---
 
     def call_candidate(self, drone: int) -> Innovation | None:
-        """Çağrının konusu: son çekimde, kötüleşme yönündeki en yüksek olay olasılıklı hücre.
+        """Çağrının konusu: son çekimde olay olasılığı en yüksek hücre (iki yönde de).
 
         Drone'un yalnız kendi haritasını kullanır. Her çekim için en fazla bir çağrı yapılır.
         """
-        b = self.info.views[drone].belief
-        w = b.w_mean
-        worse = [k for k in self._last_shot[drone] if w[k.id.y, k.id.x] > 0]
-        return max(worse, key=lambda k: b.event_prob[k.id.y, k.id.x], default=None)
+        p = self.info.views[drone].belief.event_prob
+        return max(self._last_shot[drone], key=lambda k: p[k.id.y, k.id.x], default=None)
 
     def action_mask(self, drone: int) -> tuple[np.ndarray, np.ndarray]:
         """(uçuş eylemi, çağrı) maskeleri. Diğer drone'un konumunu kullanmaz."""
         landed = self.flight.drones[drone].status == LANDED
         move = np.zeros(len(Action), dtype=np.int8)
         move[[Action.RETURN] if landed else self.flight.valid_actions(drone)] = 1
+        own_done = self.info.views[drone].scanned[self.info.zones == drone].all()
+        if move.sum() > 1 and not own_done:
+            move[Action.RETURN] = 0
         can_call = not landed and self.call_candidate(drone) is not None
         return move, np.array([1, can_call], dtype=np.int8)
 

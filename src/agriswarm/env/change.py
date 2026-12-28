@@ -109,6 +109,10 @@ class ChangeBelief:
         a = (delta - self._wm) / np.sqrt(2 * np.maximum(self._wv, 1e-300))
         return (self._g * 0.5 * np.vectorize(erfc, otypes=[float])(a)).sum(0)
 
+    def prob_change_beyond(self, delta: float) -> np.ndarray:
+        """P(|w| > delta): iki yönde de olağan dışı değişim."""
+        return self.prob_change_above(delta) + 1.0 - self.prob_change_above(-delta)
+
     def update(self, observations: Iterable[Observation]) -> list[Innovation]:
         """Aynı anda alınan ölçümleri işle; yeni olanların sürprizini döndür.
 

@@ -8,7 +8,7 @@ import pytest
 from pettingzoo.test import parallel_api_test
 
 from agriswarm.config import load_config
-from agriswarm.env.drone import LANDED, Action, follow, home_tasks
+from agriswarm.env.drone import LANDED, Action, distance, follow, home_tasks
 from agriswarm.env.parallel_env import AGENTS, AgriSwarmEnv
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +25,13 @@ def make(seed=1, name="debug"):
 
 def act(a, b, call_a=0, call_b=0):
     return {A: np.array([a, call_a]), B: np.array([b, call_b])}
+
+
+def drain(env, *drones):
+    """Bataryayı yalnız dönüşe yetecek kadar bırak; dönüş böylece açılır."""
+    for i in drones:
+        d = env.flight.drones[i]
+        d.battery = distance(d.pos, d.base)
 
 
 def sample(rng, obs):
@@ -100,15 +107,19 @@ def test_same_seed_and_actions_replay_exactly():
 
 def test_episode_ends_for_both_when_the_last_drone_lands():
     env = make()
+    drain(env, 0)
     _, _, term, trunc, _ = env.step(act(R, S))
     assert env.flight.drones[0].status == LANDED and env.agents == [A, B]
     assert term == {A: False, B: False}
     battery = env.flight.drones[0].battery
     obs, rew, *_ = env.step(act(R, SV))
-    assert rew[A] == rew[B] > 0  # inen drone ortak ödülden payını alır
+    gain, cfg = np.add(env.last_step.gain, env.last_step.info_gain), env.reward
+    assert env.last_step.energy == (0, 1)
+    assert rew[A] == pytest.approx(cfg.alpha * sum(gain) + cfg.beta * gain[0])  # inen drone payını alır
     move, call = obs[A]["action_mask"]
     assert np.flatnonzero(move).tolist() == [R] and call.tolist() == [1, 0]
     assert env.flight.drones[0].battery == battery
+    drain(env, 1)
     while env.agents:
         _, _, term, trunc, _ = env.step(act(R, R))
         assert trunc == {A: False, B: False}
@@ -126,6 +137,7 @@ def test_random_flights_end_within_the_battery():
         while env.agents:
             obs, *_ = env.step(sample(rng, obs))
             assert env.flight.t <= capacity + 1  # +1: üsteyken RETURN bedavadır
+        assert env.flight.t > capacity / 2  # erken dönüş kapalı (Inspection 2 adımda 3 enerji)
         assert all(d.pos == d.base and d.battery >= 0 for d in env.flight.drones)
 
 
@@ -136,7 +148,6 @@ def test_home_flight_covers_everything_and_returns(name, steps):
     assert len(out) == steps
     assert env.info.central.covered.all()
     assert [d.battery for d in env.flight.drones] == [0, 0]
-    assert sum(r[1][A] for r in out) == pytest.approx(1.0)  # geçici ödül: taranan pay
 
 
 # --- geçersiz eylem ve çakışma ---
@@ -192,15 +203,51 @@ def test_call_costs_nothing_and_arrives_next_step():
     env.step(act(SV, WT))
 
 
-def test_call_candidate_is_the_most_likely_worsening_cell_of_the_last_shot():
+@pytest.mark.parametrize("sign", [1, -1])
+def test_unusual_change_in_either_direction_can_be_called(sign):
     env = make()
-    until_call(env)
-    b, shot, k = env.info.views[0].belief, env._last_shot[0], env.call_candidate(0)
-    worse = [i for i in shot if b.w_mean[i.id.y, i.id.x] > 0]
-    assert k in worse
-    assert b.event_prob[k.id.y, k.id.x] == max(b.event_prob[i.id.y, i.id.x] for i in worse)
-    env._last_shot[0] = [i for i in shot if i not in worse]  # kötüleşme yok: çağrı kapalı
-    assert env.action_mask(0)[1].tolist() == [1, 0]
+    env.step(act(S, WT))
+    env._season.truth = env._season.truth.copy()
+    env._season.truth[1, 6] += sign * 5.0  # abartılı sapma: yön ve yer kesin
+    env.step(act(SV, WT))
+    k, p = env.call_candidate(0), env.info.views[0].belief.event_prob
+    assert p[k.id.y, k.id.x] == max(p[i.id.y, i.id.x] for i in env._last_shot[0])
+    assert np.sign(env.info.views[0].belief.w_mean[1, 6]) == sign and p[1, 6] > 0.99
+    env.step(act(WT, WT, call_a=1))
+    assert env.info.views[1].call(env.flight.t).event_prob > 0.99
+
+
+# --- erken dönüş ---
+
+
+def test_return_is_closed_until_own_zone_is_scanned():
+    env = make()
+    assert all(env.action_mask(i)[0][R] == 0 for i in (0, 1))
+    with pytest.raises(ValueError):
+        env.step(act(R, WT))
+    env.info.views[0].belief.direct.covered[:, :7] = True
+    assert env.action_mask(0)[0][R] == 0  # bir sütun eksik
+    env.info.views[0].reported[:, 7] = True  # kalanı diğer drone bildirdi
+    assert env.action_mask(0)[0][R] == 1
+    assert env.action_mask(1)[0][R] == 0  # diğer bölge B'nin işi değil
+
+
+def test_return_opens_when_the_battery_only_allows_it():
+    env = make()
+    env.step(act(S, S))
+    drain(env, 0)
+    assert np.flatnonzero(env.action_mask(0)[0]).tolist() == [R]
+    env.flight.drones[0].battery += 1
+    assert env.action_mask(0)[0][R] == 0 and env.action_mask(0)[0][WT] == 1
+
+
+def test_a_drone_may_still_spend_its_battery_in_the_other_zone():
+    env = make()
+    env.step(act(S, S))
+    env.step(act(WT, S))
+    for a in (Action.WEST, SV):
+        env.step(act(WT, a))
+    assert env.flight.drones[1].pos == (2, 7)
 
 
 # --- tarla ve uçuş dizisi ---
@@ -217,7 +264,7 @@ def test_reset_without_seed_continues_the_same_field():
     env = make()
     env.step(act(S, S))
     env.step(act(SV, WT))  # A: satır 0-2, sütun 6-8
-    env.step(act(R, R))
+    drain(env, 0, 1)
     while env.agents:
         env.step(act(R, R))
     before, seen = env._season.flight, env.info.central
