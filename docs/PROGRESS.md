@@ -91,3 +91,17 @@
 - Açık sorunlar: (1) Debug gridinde küçük bir yardım bile bölgenin yarısını eksik bırakır; debug yalnız doğrulama içindir. (2) Eksik kalan yer hep rotanın sonu, yani tarlanın altıdır. (3) T02b/T02c örnek ölçümleri tam geçmişle tekrarlanmadı.
 - Sıradaki görev: T03b — Eksik hücre öncelikli rota ve uçuşlar arası aktarım
 - Kullanıcı onayı: Onaylandı (2026-12-28), commit + push
+
+## T03b — Eksikten başlayan rota ve uçuşlar arası aktarım
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-021, D-022 (geçici varsayımlar ve uygulama yorumu orada)
+- Değiştirilen dosyalar: `src/agriswarm/env/scenario.py` (`Season`), `configs/*.yaml`, `scripts/compute_prior.py`, `src/agriswarm/env/forecast.py` (`FlightMemory`), `src/agriswarm/env/drone.py` (`start_at_gap`), `scripts/plot_season.py` (yeni), `tests/test_season.py` (yeni), `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe -m pytest -q <dosya>` (yedi test dosyası paralel)
+  - `.venv/Scripts/python.exe scripts/plot_season.py --config configs/experiment.yaml --seed 42`
+- Test sonucu (gerçek): 260 passed (17 T03b + 243 önceki). Öncüller yenilenince bir test önce başarısız oldu: `test_local_solution_against_dense[120-...]`, en büyük fark 0,00248, sınır 0,002. Neden: 6 hücrelik menzil kesmesi, hata `q` ile büyür. Menzil 8 hücreye çıkınca fark 2 tarlada 0,00146'dan 0,00029'a iner. Kullanıcı onayıyla sınır, değişimin standart sapmasına oranlandı (göreli sıkılık aynı, model kodu değişmedi)
+- Örnek çıktı (experiment, elle yazılmış yardım): tek yardımdan kalan 186 hücrelik eksik, yardım tekrarlanmasa da 17. uçuşta sıfırlanır; arada uçuş başına en fazla 276 hücre eksiktir. Her uçuşta yardımda (100 uçuş) B'nin bölgesinde ortalama 434 hücre (%18) eksik kalır; hiçbir hücre üst üste 2 uçuştan fazla atlanmaz.
+- Uzun dizi (ayrılmış seed'ler; deney 100, debug 200 tarla, 40 uçuş): ortalama stres deneyde 0,131'den başlar, 10. uçuştan sonra ortalama 0,156'dır; sürekli artış görülmedi.
+- Açık sorunlar: (1) Yeni öncüllerle yakalama ve yanlış işaretleme oranları ölçülmedi; T06'da `δ` seçilmeden önce ölçülmeli. (2) Telafi rotası eksiği kaydırarak sürdürür (D-021). (3) Yardım planı anomaliye tepki vermez; politika değildir.
+- Sıradaki görev: T04 — Local observation ve yardım protokolü
+- Kullanıcı onayı: Onaylandı (2026-12-28), commit + push

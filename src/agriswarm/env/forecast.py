@@ -7,11 +7,13 @@ Hiç ölçülmemiş hücrede m, V nüfus öncülüdür (geniş belirsizlik).
 """
 
 from dataclasses import dataclass
+from typing import Iterable
 
 import numpy as np
 
 from agriswarm.env.belief import Belief, BeliefConfig
 from agriswarm.env.scenario import History
+from agriswarm.env.sensor import Observation
 
 
 @dataclass(frozen=True)
@@ -23,32 +25,59 @@ class Forecast:
     measured: np.ndarray  # geçmişte en az bir ölçümü olan hücreler
 
 
-def _finish(m, V, measured, history: History, q: float) -> Forecast:
-    return Forecast(m, V, m.copy(), V + q * (history.days[-1] - history.days[-2]), measured)
-
-
 def _check_q(q: float) -> None:
     if not (np.isfinite(q) and q >= 0):
         raise ValueError("q negatif olamaz ve sonlu olmalı")
 
 
+class FlightMemory:
+    """Uçuştan uçuşa taşınan bilgi. Boyutu uçuş sayısıyla büyümez.
+
+    ``m``, ``V``: son uçuş günündeki durumun tahmini ve varyansı.
+    ``missed``: hücrenin en son Survey'inden beri taranmadan geçen uçuş sayısı.
+    """
+
+    def __init__(self, shape: tuple[int, int], prior: BeliefConfig, q: float):
+        _check_q(q)
+        self.q = q
+        self.m = np.full(shape, prior.prior_mean)
+        self.V = np.full(shape, prior.prior_var)
+        self.measured = np.zeros(shape, dtype=bool)
+        self.missed = np.zeros(shape, dtype=np.int64)
+        self.flight = -1
+        self.day: float | None = None
+
+    def absorb(self, flight: int, day: float, observations: Iterable[Observation]) -> None:
+        """Biten uçuşun bütün ölçümlerini işle (iki drone birlikte)."""
+        if flight != self.flight + 1 or (self.day is not None and day <= self.day):
+            raise ValueError("uçuşlar sırayla ve artan günlerle işlenmeli")
+        V = self.V
+        if self.day is not None:  # nüfus öncülü zamanla genişletilmez, yalnız ölçülmüş hücreler
+            V = np.where(self.measured, V + self.q * (day - self.day), V)
+        b = Belief.from_maps(self.m, V, flight)
+        b.update(observations)
+        self.m, self.V = b.mean, b.var
+        self.measured |= b.count > 0
+        self.missed = np.where(b.covered, 0, self.missed + 1)
+        self.flight, self.day = flight, day
+
+    def forecast(self, day: float) -> Forecast:
+        """Bir sonraki uçuş gününün başlangıç tahmini."""
+        if self.day is None or day <= self.day:
+            raise ValueError("tahmin günü işlenen son uçuştan sonra olmalı")
+        P0 = self.V + self.q * (day - self.day)
+        return Forecast(self.m.copy(), self.V.copy(), self.m.copy(), P0, self.measured.copy())
+
+
 def filter_forecast(history: History, prior: BeliefConfig, q: float) -> Forecast:
     """Bütün geçmişi zaman sırasıyla işleyen, belirsizliği günle artan filtre."""
-    _check_q(q)
-    m = np.full(history.shape, prior.prior_mean)
-    V = np.full(history.shape, prior.prior_var)
-    measured = np.zeros(history.shape, dtype=bool)
+    memory = FlightMemory(history.shape, prior, q)
     by_flight: list[list] = [[] for _ in range(history.today)]
     for o in history.observations:
         by_flight[o.id.flight].append(o)
     for f, obs in enumerate(by_flight):
-        if f > 0:  # nüfus öncülü zamanla genişletilmez, yalnız ölçülmüş hücreler
-            V = np.where(measured, V + q * (history.days[f] - history.days[f - 1]), V)
-        b = Belief.from_maps(m, V, flight=f)
-        b.update(obs)
-        m, V = b.mean, b.var
-        measured |= b.count > 0
-    return _finish(m, V, measured, history, q)
+        memory.absorb(f, history.days[f], obs)
+    return memory.forecast(history.days[-1])
 
 
 def last_observation_forecast(history: History, prior: BeliefConfig, q: float) -> Forecast:
@@ -63,4 +92,4 @@ def last_observation_forecast(history: History, prior: BeliefConfig, q: float) -
         m[c] = o.value
         V[c] = o.noise_var + q * (prev_day - history.days[o.id.flight])
         measured[c] = True
-    return _finish(m, V, measured, history, q)
+    return Forecast(m, V, m.copy(), V + q * (history.days[-1] - prev_day), measured)

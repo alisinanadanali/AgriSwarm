@@ -27,15 +27,15 @@ drone:                 # batarya burada yazılmaz: temel uçuşun enerjisine eş
   inspection_steps: 2  # diğer eylemler 1 adım
 
 belief:                # nüfus öncülü ve q: scripts/compute_prior.py, ayrılmış seed 900000-900199
-  prior_mean: 0.1381
-  prior_var: 0.0303
-  process_var_per_day: 0.000056   # q: uçuşlar arası değişim varyansı / gün
+  prior_mean: 0.1531
+  prior_var: 0.0349
+  process_var_per_day: 0.000180   # q: uçuşlar arası değişim varyansı / gün
 
 change:                # bugünkü değişimin modeli (T02c); olay karışımı: scripts/compute_prior.py
   corr_length_cells: 2.0   # değişimin ilişki uzunluğu, yönsüz; 0: komşu aktarımı yok
   max_neighbors: 16        # hücre başına kullanılan en yakın ölçülmüş hücre
-  event_prob: 0.0312       # seyrek büyük değişim bileşeninin öncül olasılığı
-  ordinary_share: 0.2261   # olağan bileşenin varyansı / (q * gün); 1: tek Gauss
+  event_prob: 0.0881       # seyrek büyük değişim bileşeninin öncül olasılığı
+  ordinary_share: 0.1024   # olağan bileşenin varyansı / (q * gün); 1: tek Gauss
 
 scenario:                    # tarihler arası gizli durum (T02b); istatistiksel, biyolojik model değil
   n_past: 3                  # geçmiş uçuş sayısı

@@ -7,7 +7,11 @@ Senaryolar istatistikseldir, biyolojik süreç modeli değildir.
 Geçmiş uçuşlarda her drone kendi bölgesinde şerit rotasını izler. Varsayılan ayarda rotalar
 tam biter (D-020); erken biterse ulaşılmayan hücreler kayıtta yoktur.
 
-``Parcel`` GİZLİDİR (simülatör ve değerlendirme). Politika tarafı yalnız ``History`` görür.
+``Parcel`` tek uçuşluk, olay türü denetlenebilen örnektir. ``Season`` aynı tarlayı sonu olmadan
+uçuştan uçuşa ilerletir (T03b).
+
+``Parcel`` ve ``Season`` GİZLİDİR (simülatör ve değerlendirme). Politika tarafı yalnız ölçüm
+kaydını görür.
 """
 
 from dataclasses import dataclass
@@ -24,6 +28,7 @@ RECOVERY = "recovery"  # geçmişte var olan ek yama son aralıkta zayıflar
 KINDS = (PERSISTENT, TREND, ONSET, RECOVERY)
 
 _SCENARIO_STREAM = 2  # sensör gürültüsünün akışından (1) ayrı
+_SEASON_STREAM = 3
 
 # Parsel seed aralıkları [ilk, son). Bir parselin bütün tarihleri tek seed'e bağlıdır;
 # bu yüzden aynı parselin tarih pencereleri iki kümeye birden düşemez.
@@ -225,3 +230,44 @@ def record_history(parcel: Parcel, sensor: SensorConfig) -> History:
             for t, (y, x) in enumerate(route[:n_done]):
                 out += parcel.observe(sensor, flight=f, t=t, drone=drone, mode=SURVEY, y=y, x=x)
     return History((h, w), parcel.days, tuple(out))
+
+
+class Season:
+    """GİZLİ gerçeklik: sonu belirsiz uçuş dizisi. Yalnız bugünkü harita tutulur.
+
+    Her aralıkta D-012 ağırlıklarıyla bir tür çekilir; yeni kötüleşme her aralıkta olabilir.
+    İyileşme, T01 taban haritasından biriken sapmanın tamamını küçültür; böylece stres uçuş
+    sayısıyla sınırsız birikmez.
+    """
+
+    def __init__(self, cfg: ScenarioConfig, fc: FieldConfig, seed: int):
+        self.cfg, self.fc, self.seed = cfg, fc, seed
+        self.flight = 0
+        self.kind: str | None = None  # bugüne gelen aralığın türü; ilk uçuşta yok
+        self.base = generate_field(fc, seed).stress
+        self.truth = self.base.copy()
+
+    @property
+    def day(self) -> float:
+        return self.flight * self.cfg.interval_days
+
+    def advance(self) -> None:
+        """Bir sonraki uçuş gününe geç."""
+        cfg, fc = self.cfg, self.fc
+        self.flight += 1
+        rng = np.random.default_rng([self.seed, _SEASON_STREAM, self.flight])
+        self.kind = KINDS[int(rng.choice(len(KINDS), p=cfg.weights))]
+        s = self.truth + cfg.natural_change * smooth_noise(rng, fc.height, fc.width, fc.background_scale_cells)
+        if self.kind == TREND:
+            s += rng.uniform(*cfg.trend_per_day) * cfg.interval_days * self.truth
+        elif self.kind == ONSET:
+            s += rng.uniform(*cfg.patch_amplitude) * _patch(rng, fc)
+        elif self.kind == RECOVERY:
+            s -= rng.uniform(*cfg.recovery_fraction) * (self.truth - self.base)
+        self.truth = np.clip(s, 0.0, 1.0)
+
+    def observe(
+        self, cfg: SensorConfig, *, t: int, drone: int, mode: int, y: int, x: int
+    ) -> list[Observation]:
+        """Bugünkü gizli haritadan sensör çekimi."""
+        return measure(self.truth, cfg, seed=self.seed, flight=self.flight, t=t, drone=drone, mode=mode, y=y, x=x)

@@ -1,6 +1,7 @@
-"""Nüfus öncülünü, q'yu ve değişim karışımını ayrılmış parsellerden hesapla (T02a–T02c).
+"""Nüfus öncülünü, q'yu ve değişim karışımını ayrılmış tarlalardan hesapla (T02a–T03b).
 
 Bu seed'ler yalnız burada kullanılır; eğitim, doğrulama ve testte kullanılmaz.
+Her tarla uçuş dizisinde (``Season``) dengeye gelene kadar ilerletilir, sonra ölçülür.
 Öncül: önceki uçuş tarihindeki (d-1) gizli stresin havuzlanmış ortalama ve varyansı.
 q: ardışık uçuşlar arası değişimin karesel ortalaması / gün.
 Karışım: aynı değişimlere uydurulan sıfır ortalamalı iki Gauss (olağan + seyrek olay);
@@ -16,9 +17,11 @@ import numpy as np
 
 from agriswarm.config import load_config
 from agriswarm.env.field import FieldConfig
-from agriswarm.env.scenario import SPLITS, ScenarioConfig, generate_parcel
+from agriswarm.env.scenario import SPLITS, ScenarioConfig, Season
 
 N_PARCELS = 200
+BURN_IN = 10  # ortalama stresin dengeye geldiği uçuş (T03b ölçümü)
+N_INTERVALS = 5  # sonrasında tarla başına ölçülen aralık
 
 
 def fit_change_mixture(sq: np.ndarray, tol: float = 1e-6, max_iter: int = 500) -> tuple[float, float]:
@@ -42,9 +45,14 @@ def population_stats(raw: dict, n: int = N_PARCELS) -> tuple[float, float, float
     first = SPLITS["prior"][0]
     prev, sq = [], []
     for i in range(n):
-        truth = generate_parcel(sc, fc, first + i).truth
-        prev.append(truth[-2])
-        sq.append(np.diff(truth, axis=0) ** 2)
+        season = Season(sc, fc, first + i)
+        for _ in range(BURN_IN):
+            season.advance()
+        for _ in range(N_INTERVALS):
+            old = season.truth
+            season.advance()
+            prev.append(old)
+            sq.append((season.truth - old) ** 2)
     sq = np.concatenate(sq).ravel()
     return (float(np.mean(prev)), float(np.var(prev)), float(sq.mean() / sc.interval_days), *fit_change_mixture(sq))
 

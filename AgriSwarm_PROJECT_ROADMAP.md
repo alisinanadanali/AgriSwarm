@@ -99,7 +99,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Uçuş | Ayrık hareket + ölçüm; eşzamanlı karar; bir episode = bir uçuş | Onaylı (D-017, D-018, D-020) | T03a |
 | Enerji / zaman | Batarya = temel uçuş; yalnız dönüş zorunlu; Inspection 2 adım / 3 enerji | Onaylı (D-018) | T03a |
 | Çakışma | Çalışma irtifasında aynı hücre yasak; dönüş ayrı irtifada | Onaylı (D-019) | T03a |
-| Uçuş zinciri | Temel → oyun → önce eksik hücreler | Onaylı (D-020) | T03b |
+| Uçuş zinciri | Sonu olmayan dizi; rota eksiğin en yoğun olduğu yerden başlar | Onaylı (D-020–D-022) | T03b |
 | Bilgi | Yerel belief, sınırlı ve gecikmeli olay mesajı | Öneri | T04 |
 | Olay tanımı | `s_d − s_(d−1) > δ`; etiket yalnız değerlendirmede | Öneri | T06 |
 | Ödül | Karar riskindeki azalma: `α G + β G_i − λ E_i` | Öneri | T06 |
@@ -287,7 +287,7 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **Uygulanan ek (D-015):** `q·Δd` tek Gauss yerine iki bileşene bölünür (olağan + seyrek olay); ağırlıklı toplamı aynı kaldığından köşegen `P0` korunur. `ordinary_share = 1` ve sıfır ilişki uzunluğu T02a sonucunu geri verir.
 - **Durum:** Onaylandı (D-014, D-015, D-016).
 
-#### [ ] T03 — Drone hareketi, batarya ve uçuş zinciri (ana görev)
+#### [x] T03 — Drone hareketi, batarya ve uçuş zinciri (ana görev)
 
 0.3 revizyonuyla iki alt göreve ayrıldı; her biri ayrı incelenir ve onaylanır.
 
@@ -298,11 +298,12 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **İnceleme:** Temel uçuş ve elle yazılmış bir yardım uçuşu; enerji dökümü ve taranmayan hücreler. D-004'ün episode uzunluğu koşulu yeniden değerlendirilir.
 - **Durum:** Onaylandı (D-017–D-020).
 
-##### [ ] T03b — Eksik hücre öncelikli rota ve uçuşlar arası aktarım
-- **Sor:** Dağınık eksik hücreler nasıl sıralanır; telafi ile geri kalan bölge arasındaki denge? Üçüncü uçuşun gününde yeni olay üretilir mi?
-- **Kod:** Önceki uçuşta kimsenin taramadığı hücrelerden başlayan rota; koordinat bazlı gözlem değeri (başlangıçta kaç gündür bakılmadığı, olay riski T06'da eklenir); senaryoya oyun uçuşundan sonraki tarih.
-- **Doğrula:** Eksik hücreler önce taranır; bütün plan bataryaya sığar veya neyin kaldığı kaydedilir; bugünün kaydı bir sonraki uçuşun izinli geçmişine girer, gelecekten bilgi sızmaz.
-- **İnceleme:** Üç uçuşluk zincirde taranan, eksik kalan ve telafi edilen hücreler.
+##### [x] T03b — Eksikten başlayan rota ve uçuşlar arası aktarım
+- **Kararlar:** D-021 (rota başlangıcı), D-022 (sonu olmayan uçuş dizisi).
+- **Kod:** Aynı şerit rotası eksikliğin en yoğun olduğu yerden başlar ve başa sarar. `Season` tarlayı uçuştan uçuşa ilerletir, her aralıkta yeni kötüleşme olabilir. `FlightMemory` tahmini, varyansı ve kaç uçuştur taranmadığını taşır. Bakılmaya değerlik şimdilik atlanan uçuş sayısıdır; olay riski T06'da eklenir.
+- **Doğrula:** Yalnız başlangıç değişir; tek seferlik eksikte her eksik hücre bir sonraki uçuşta taranır; stres uzun dizide birikmez; hafıza toplu filtreyle birebir aynıdır; sıra dışı uçuş reddedilir.
+- **İnceleme:** Tek yardımlı ve her uçuşta yardımlı zincirde eksik kalan ve telafi edilen hücreler.
+- **Durum:** Onaylandı (D-021, D-022).
 
 **Kapsama sözleşmesi (0.3):** Hücreyi hangi drone tararsa tarasın taranmış sayılır. Zaten taranmış hücreye harcanan Survey tekrar kaybıdır ve ayrı raporlanır. Kapsama, plana uygunlukla değil gerçekten taranan hücrelerle kaydedilir.
 
@@ -555,7 +556,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020 ile kapandı. İlk eksik görev **T03b**'dir; yalnız §4'teki T03b kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022 ile kapandı. İlk eksik görev **T04**'tür; yalnız §4'teki T04 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 
@@ -598,11 +599,11 @@ Kullanıcı kararıyla (D-017–D-020). 0.2'nin aşağıdaki kaydı tarihsel ola
 | Enerji | Zorunlu rota + dönüş + rezerv + ek bütçe | Batarya = temel uçuş; rezerv ve ek bütçe yok |
 | Sert kısıt | Tam tarama ve dönüş | Yalnız dönüş |
 | Kapsama | Yalnız sahibinin taraması sayılır | Kim tararsa sayılır; tekrar kayıptır |
-| Uçuşlar | Geçmiş + bugün | Temel → oyun → önce eksik hücreler; episode tek uçuş |
+| Uçuşlar | Geçmiş + bugün | Sonu olmayan dizi, her aralıkta yeni anomali olabilir; rota eksikten başlar; episode tek uçuş |
 | Geçmişin eksikleri | Rastgele yarım rota (D-011) | Geçmiş tam; eksikler oyundaki kararlardan doğar |
 | T03 | Tek görev | T03a, T03b |
 
-**Sonuçları etkilenen önceki ölçümler:** T02b ve T02c'deki örnek hata ve yakalama oranları, eksik hücreli geçmişle ölçülmüştü; yeni ayarda tekrarlanmadı. `belief` ve `change` öncülleri gizli haritalardan hesaplandığı için rota ayarına bağlı değildir.
+**Sonuçları etkilenen önceki ölçümler:** T02b ve T02c'deki örnek hata ve yakalama oranları eksik hücreli geçmişle ve eski öncüllerle ölçülmüştü; tekrarlanmadı. `belief` ve `change` öncülleri T03b'de sonu olmayan diziden yeniden hesaplandı (D-022).
 
 ### 0.2 — 2026-12-27 — araştırma sorusu ve T02 sonrası tasarım
 

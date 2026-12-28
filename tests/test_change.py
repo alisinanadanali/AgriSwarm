@@ -276,14 +276,18 @@ def dense_change(b, v):
 
 @pytest.mark.parametrize("neighbors, max_tol, mean_tol", [(16, 0.05, 0.005), (120, 0.002, 0.0005)])
 def test_local_solution_against_dense(neighbors, max_tol, mean_tol):
-    """Fark komşu sınırından gelir: menzildeki bütün ölçümler alınınca kesin çözüme yakınsar."""
+    """Fark komşu sınırından gelir: menzildeki bütün ölçümler alınınca kesin çözüme yakınsar.
+
+    Sınırlar q = 0,000146 için yazıldı; hata değişimin standart sapmasıyla büyüdüğünden onunla ölçeklenir.
+    """
+    scale = np.sqrt(Q / 0.000146)
     diff = []
     for seed in range(5):
         _, b, _ = surveyed(seed, ONSET, replace(GAUSS, max_neighbors=neighbors))
         mean, var = dense_change(b, Q * SC.interval_days)
         diff.append(np.abs(b.w_mean - mean))
         assert np.abs(b.w_var - var).max() < 0.1 * Q * SC.interval_days
-    assert np.max(diff) < max_tol and np.mean(diff) < mean_tol
+    assert np.max(diff) < max_tol * scale and np.mean(diff) < mean_tol * scale
 
 
 def test_posterior_is_valid_after_full_survey():

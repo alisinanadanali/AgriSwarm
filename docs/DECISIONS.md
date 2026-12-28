@@ -160,3 +160,19 @@
 - Gerekçe: Eksikler artık rastgele değil, oyundaki kararlardan doğar; tek uçuş öğrenmeyi kısa tutar.
 - Etkilenen config/dosya: `configs/*.yaml` (`past_route_complete_prob: 1.0`), `AgriSwarm_PROJECT_ROADMAP.md` 0.3
 - Geçerlilik / yeniden gözden geçirme koşulu: Tek uçuşluk öğrenmede eksik bırakmanın bedeli yalnız bakılmayan hücrelerde kalan riskle görünür (T06).
+
+### D-021 | 2026-12-28 | T03b
+- Karar: Telafi rotası
+- Kullanıcının seçimi: Rota eksikliğin en yoğun olduğu noktadan başlar; yalnız başlangıç noktası değişir, şerit sırası ve yönü aynı kalır, sona gelince başa sarar
+- Alternatif: Eksik altta kaldığında rotayı ters yönde uçmak (ek enerji 0); denenmedi
+- Gerekçe: Her eksik yer bir sonraki uçuşta ilk sırada taranır.
+- Etkilenen config/dosya: `src/agriswarm/env/drone.py` (`start_at_gap`)
+- Geçerlilik / yeniden gözden geçirme koşulu: **Uygulama yorumu:** yoğunluk, bir çekimden başlayarak bir şeritlik (deney: 14 çekim) eksik değerinin toplamıdır; böylece eksik blok ortasından değil başından taranır. Başlangıç kaydığında tam tur 0–186 enerji uzar, bu yüzden bir eksik sonraki uçuşlarda yer değiştirerek sürer.
+
+### D-022 | 2026-12-28 | T03b
+- Karar: Uçuş dizisi
+- Kullanıcının seçimi: Üç uçuşla sınırlı değil, sonu olmayan döngü; yeni anomali her uçuş aralığında çıkabilir. İki drone aynı tarlayı bilginin değerine göre tarar
+- Alternatif: Temel, oyun ve telafi olmak üzere üç uçuş
+- Gerekçe: Kullanıcının araştırma tanımı.
+- Etkilenen config/dosya: `src/agriswarm/env/scenario.py` (`Season`), `src/agriswarm/env/forecast.py` (`FlightMemory`)
+- Geçerlilik / yeniden gözden geçirme koşulu: **Geçici varsayımlar:** her aralıkta tek tür, D-012'nin eşit ağırlıkları ve büyüklükleriyle; iyileşme, taban haritadan biriken sapmanın tamamını küçültür (stres birikmesin diye). Episode yine tek uçuştur (D-020). D-010, D-013 ve D-015'in koşulu gereği öncüller kullanıcı onayıyla bu diziden yeniden hesaplandı (200 ayrılmış seed, 10 uçuş ısınma, 5 aralık). Deney: öncül 0,1531 / 0,0349, `q` 0,000180, olay olasılığı 0,0881, olağan pay 0,1024. Debug: 0,1617 / 0,0354, 0,000484, 0,1365, 0,0395. O kararlardaki eski sayılar tarihseldir. Rotayı ters yönde uçmak T07'de karşılaştırma olarak denenecek (D-021).

@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import NamedTuple, Sequence
 
+import numpy as np
+
 from agriswarm.env.scenario import strip_route
 from agriswarm.env.sensor import INSPECTION, SURVEY
 
@@ -95,6 +97,23 @@ def home_tasks(height: int, width: int, drone: int, footprint: int) -> list[Task
     """Temel uçuş: kendi bölgesinin şeritleri. İki rota sınıra göre ayna simetriktir."""
     route = strip_route(height, width, drone, footprint, from_bottom=False, mirrored=drone == 0)
     return [Task(SURVEY, y, x) for y, x in route]
+
+
+def start_at_gap(tasks: Sequence[Task], value: np.ndarray, footprint: int) -> list[Task]:
+    """Aynı şerit rotasını, eksikliğin en yoğun olduğu çekimden başlat; sonra başa sar.
+
+    ``value``: hücre başına bakılmaya değerlik; 0 eksik değil (``FlightMemory.missed``).
+    Yoğunluk, bir çekimden başlayarak rota boyunca bir şeritlik çekimin toplam değeridir;
+    böylece eksik blok ortasından değil başından taranır. Eşitlikte rotadaki ilk çekim seçilir.
+    """
+    r = footprint // 2
+    v = np.array([value[t.y - r : t.y + r + 1, t.x - r : t.x + r + 1].sum() for t in tasks], dtype=float)
+    if not v.any():
+        return list(tasks)
+    strip = len({t.x for t in tasks})
+    density = sum(np.roll(v, -i) for i in range(strip))
+    k = int(np.argmax(np.where(v > 0, density, -1.0)))
+    return [*tasks[k:], *tasks[:k]]
 
 
 def flight_energy(base: tuple[int, int], tasks: Sequence[Task], cfg: DroneConfig) -> int:
