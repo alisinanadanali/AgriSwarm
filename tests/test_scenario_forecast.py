@@ -182,9 +182,19 @@ def test_gaps_follow_the_unfinished_route():
     assert seen[2, :, half_w:].all() and seen[:2].all()
 
 
-def test_gaps_occur_in_every_kind_but_not_always():
+def test_history_is_complete_by_default():
+    """D-020: geçmiş uçuşlar temel uçuş gibi tam biter."""
+    for name in ("debug.yaml", "experiment.yaml"):
+        c = ScenarioConfig.from_dict(load_config(ROOT / "configs" / name)["scenario"])
+        assert c.past_route_complete_prob == 1.0
     for kind in KINDS:
-        full = [covered(record_history(parcel(s, kind), SENSOR)).all() for s in range(40)]
+        assert all(covered(record_history(parcel(s, kind), SENSOR)).all() for s in range(10))
+
+
+def test_partial_routes_leave_gaps_in_every_kind():
+    cfg = replace(SC, past_route_complete_prob=0.6)
+    for kind in KINDS:
+        full = [covered(record_history(generate_parcel(cfg, FC, s, kind), SENSOR)).all() for s in range(40)]
         assert 0 < sum(full) < 40
 
 

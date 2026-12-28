@@ -4,8 +4,8 @@ Aynı parselin gizli durumu uçuşlar arasında ilişkili değişir, tek uçuşt
 Taban harita T01 üreticisinden değişmeden gelir; yeni bileşenler ayrı RNG akışı kullanır.
 Senaryolar istatistikseldir, biyolojik süreç modeli değildir.
 
-Eksik geçmiş ayrı bir senaryo değildir: önceki uçuşlarda her drone kendi bölgesinde şerit
-rotasını izler, rota erken bittiyse ulaşılmayan hücreler kayıtta yoktur.
+Geçmiş uçuşlarda her drone kendi bölgesinde şerit rotasını izler. Varsayılan ayarda rotalar
+tam biter (D-020); erken biterse ulaşılmayan hücreler kayıtta yoktur.
 
 ``Parcel`` GİZLİDİR (simülatör ve değerlendirme). Politika tarafı yalnız ``History`` görür.
 """
@@ -194,11 +194,19 @@ def tile_centers(n: int, footprint: int) -> list[int]:
     return [min(c, n - 1 - r) for c in range(r, n + r, footprint)]
 
 
-def strip_route(h: int, w: int, drone: int, footprint: int, from_bottom: bool) -> list[tuple[int, int]]:
-    """Drone'un kendi bölgesindeki (D-006) yatay şerit rotasının (y, x) çekim merkezleri."""
+def strip_route(
+    h: int, w: int, drone: int, footprint: int, from_bottom: bool, mirrored: bool = False
+) -> list[tuple[int, int]]:
+    """Drone'un kendi bölgesindeki (D-006) yatay şerit rotasının (y, x) çekim merkezleri.
+
+    ``mirrored``: rota bölge içinde sağdan başlar.
+    """
     half = w // 2
     ys = tile_centers(h, footprint)
-    xs = [drone * half + x for x in tile_centers(half, footprint)]
+    xs = tile_centers(half, footprint)
+    if mirrored:
+        xs = [half - 1 - x for x in xs]
+    xs = [drone * half + x for x in xs]
     if from_bottom:
         ys = ys[::-1]
     return [(y, x) for i, y in enumerate(ys) for x in (xs if i % 2 == 0 else xs[::-1])]

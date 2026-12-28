@@ -87,7 +87,7 @@
 - Alternatif: Tek geçmiş uçuş
 - Gerekçe: Kalıcı stres ile yeni kötüleşme ayırt edilebilir.
 - Etkilenen config/dosya: `configs/*.yaml` (`scenario`), `src/agriswarm/env/scenario.py`
-- Geçerlilik / yeniden gözden geçirme koşulu: **Geçici varsayımlar:** rota %60 olasılıkla tam biter, bitmezse %50–100'ü tamamlanır (uçuş ve drone başına bağımsız); başlangıç kenarı rastgele üst/alt. T03'te üs konumu ve bütçe belirlenince gözden geçirilir.
+- Geçerlilik / yeniden gözden geçirme koşulu: **D-020 ile kısmen değiştirildi (geçmiş rotalar artık tam biter).** Eski geçici varsayımlar: rota %60 olasılıkla tam biter, bitmezse %50–100'ü tamamlanır (uçuş ve drone başına bağımsız); başlangıç kenarı rastgele üst/alt. T03'te üs konumu ve bütçe belirlenince gözden geçirilir.
 
 ### D-012 | 2026-12-27 | T02b
 - Karar: Senaryo karışımı
@@ -128,3 +128,35 @@
 - Gerekçe: Sentetik yamalarda sıra yönü yok; kısa etki ihtiyatlıdır.
 - Etkilenen config/dosya: `configs/*.yaml` (`change.corr_length_cells`)
 - Geçerlilik / yeniden gözden geçirme koşulu: Deney gridindeki yeni kötüleşmenin gerçek ilişkisi daha uzundur (4 hücrede yaklaşık 0,73; model 0,14 varsayar). ℓ = 4 denemesinde görülmeyen olay hücrelerinde yakalama 0,49 → 0,60, çekim başına süre yaklaşık 4 kat. T14'ten önce gözden geçirilir.
+
+### D-017 | 2026-12-28 | T03a
+- Karar: Üsler ve temel rota
+- Kullanıcının seçimi: Üst kenarın ortasında, sınırın iki yanında bitişik iki üs: A (0, W/2−1), B (0, W/2). Yatay şeritler sınırdan başlar; A'nın rotası B'ninkinin aynasıdır
+- Alternatif: Aynalanmamış rota (A 932, B 858 hareket; aradaki mesafe hep 40 hücre)
+- Gerekçe: İki drone'un yükü eşit olur; aradaki mesafe temel uçuşta 3–77 hücre arasında değişir.
+- Etkilenen config/dosya: `src/agriswarm/env/drone.py`, `src/agriswarm/env/scenario.py` (`strip_route`, `mirrored`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Geçmiş kayıtlar aynalanmamış rotayı kullanmayı sürdürür; tam biten rotada taranan hücreler aynıdır. Uygulama ayrıntısı: diğer drone'un üs hücresine girilmez.
+
+### D-018 | 2026-12-28 | T03a
+- Karar: Maliyetler ve batarya
+- Kullanıcının seçimi: Hareket, Survey ve Wait 1 adım / 1 enerji; Inspection 2 adım / 3 enerji. Batarya temel uçuşun enerjisine eşittir (deney 1138, debug 54). Rezerv ve serbest ek bütçe yoktur
+- Alternatif: %5 rezerv ve %15 ek bütçe
+- Gerekçe: Deneyin sorusu, hangi bilginin kendi görevinden feragat etmeye değdiğidir; bedel taranmadan kalan yerdir.
+- Etkilenen config/dosya: `configs/*.yaml` (`drone`), `src/agriswarm/env/drone.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Tek sert kısıt dönüştür. Rüzgâr gibi rastgele kayıp yoktur; eklenirse rezerv gerekir. Her adım en az 1 enerji harcadığından ayrı süre sınırı yoktur.
+
+### D-019 | 2026-12-28 | T03a
+- Karar: Çakışma ve dönüş
+- Kullanıcının seçimi: Çalışma irtifasında aynı hücre yasak. Ortak hedefte bölge sahibi geçer, diğeri bekler (1 adım, 1 enerji). Dönüş, drone'a özgü irtifada yapılır ve engellenmez
+- Alternatif: Farklı sabit irtifalar (yasaksız); yasağın dönüşte de geçerli olması (rezerv gerektirir)
+- Gerekçe: Rezervsiz bataryada dönüş yolundaki tek bekleme drone'u üsse ulaşamadan bırakabilirdi.
+- Etkilenen config/dosya: `src/agriswarm/env/drone.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Uygulama ayrıntıları: dönüş geri alınamaz; duran veya inceleyen drone'un hücresine girmek isteyen bekler; yer değiştirmek isteyen iki drone da bekler. Karşı karşıya ısrar eden iki politika bataryaları dönüş sınırına inene kadar bekleyebilir; yol vermek politikanın işidir.
+
+### D-020 | 2026-12-28 | T03
+- Karar: Episode ve uçuş zinciri
+- Kullanıcının seçimi: Bir episode bir uçuştur. Zincir: temel uçuş, oyun uçuşu, önce eksik hücrelere giden uçuş. T03, T03a ve T03b olarak bölünür. Geçmiş uçuşlar temel uçuş gibi tam biter (D-011'in rastgele yarım rotası kalkar)
+- Alternatif: İki uçuşluk episode (telafi hesabı da öğrenilir, uzunluk iki katına çıkar)
+- Gerekçe: Eksikler artık rastgele değil, oyundaki kararlardan doğar; tek uçuş öğrenmeyi kısa tutar.
+- Etkilenen config/dosya: `configs/*.yaml` (`past_route_complete_prob: 1.0`), `AgriSwarm_PROJECT_ROADMAP.md` 0.3
+- Geçerlilik / yeniden gözden geçirme koşulu: Tek uçuşluk öğrenmede eksik bırakmanın bedeli yalnız bakılmayan hücrelerde kalan riskle görünür (T06).

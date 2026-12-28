@@ -77,3 +77,17 @@
 - Açık sorunlar: (1) Olağan gelişimde yanlış işaretleme diğer türlerin yaklaşık 15 katı; filtrede eğilim terimi yok (D-013). (2) Güncelleme çekim başına yaklaşık 6,5 ms (T02a tipi güncellemeden belirgin yavaş); T14 eğitim bütçesine girdidir. (3) İlişki uzunluğu ve olay öncülü ihtiyatlı (D-015, D-016).
 - Sıradaki görev: T03 — Drone hareketi, zorunlu rota ve ek bütçe
 - Kullanıcı onayı: Onaylandı (2026-12-27), commit + push
+
+## T03a — Hareket, batarya, temel uçuş, çakışma ve dönüş
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-017, D-018, D-019, D-020
+- Değiştirilen dosyalar: `src/agriswarm/env/drone.py` (yeni), `src/agriswarm/env/scenario.py` (`mirrored`), `configs/*.yaml`, `scripts/plot_flight.py` (yeni), `tests/test_drone.py` (yeni), `tests/test_scenario_forecast.py`, `AgriSwarm_PROJECT_ROADMAP.md` (0.3), `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe -m pytest -q <dosya>` (altı test dosyası paralel)
+  - `.venv/Scripts/python.exe scripts/plot_flight.py --config configs/experiment.yaml` (ve `debug.yaml`)
+- Test sonucu (gerçek): 243 passed (94 T03a + 149 önceki). D-011'i doğrulayan bir test, D-020 nedeniyle ilk koşuda başarısız oldu; yeni karara göre güncellendi ve bir test eklendi.
+- Örnek çıktı (experiment): temel uçuş 1138 adım, iki batarya da 0, 4800/4800 hücre. Elle yazılmış yardımda B kendi bölgesinde 186 hücreyi (%7,8) taramadan bırakır; A'nın bölgesinde taradığı 54 hücrenin tamamını A da tarar.
+- D-004 değerlendirmesi: iki yerel ve bir ortak `ChangeBelief` ile bir temel uçuşun harita güncellemesi 3,8 s sürdü (tek parsel, tek ölçüm); 1 milyon adım için yaklaşık 0,9 saat. Deney gridi 80 × 60 kalır; T14'te yeniden bakılır.
+- Açık sorunlar: (1) Debug gridinde küçük bir yardım bile bölgenin yarısını eksik bırakır; debug yalnız doğrulama içindir. (2) Eksik kalan yer hep rotanın sonu, yani tarlanın altıdır. (3) T02b/T02c örnek ölçümleri tam geçmişle tekrarlanmadı.
+- Sıradaki görev: T03b — Eksik hücre öncelikli rota ve uçuşlar arası aktarım
+- Kullanıcı onayı: Onaylandı (2026-12-28), commit + push

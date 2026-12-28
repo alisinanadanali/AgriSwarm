@@ -22,6 +22,10 @@ sensor:                # simülasyon varsayımı; fiziksel kalibrasyon değildir
     footprint: 1
     sigma: 0.05
 
+drone:                 # batarya burada yazılmaz: temel uçuşun enerjisine eşittir (D-018)
+  energy: {move: 1, survey: 1, inspection: 3, wait: 1}
+  inspection_steps: 2  # diğer eylemler 1 adım
+
 belief:                # nüfus öncülü ve q: scripts/compute_prior.py, ayrılmış seed 900000-900199
   prior_mean: 0.1381
   prior_var: 0.0303
@@ -46,5 +50,5 @@ scenario:                    # tarihler arası gizli durum (T02b); istatistiksel
   trend_per_day: [0.005, 0.015]
   patch_amplitude: [0.3, 0.6]
   recovery_fraction: [0.5, 1.0]
-  past_route_complete_prob: 0.6        # geçmiş rotanın tam bitme olasılığı
-  past_route_fraction: [0.5, 1.0]      # bitmediyse tamamlanan oran
+  past_route_complete_prob: 1.0        # geçmiş rotalar tam biter (D-020)
+  past_route_fraction: [0.5, 1.0]      # yalnız yukarıdaki değer 1'den küçükse kullanılır
