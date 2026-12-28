@@ -168,3 +168,24 @@
 - Açık sorunlar: (1) Örnek küçüktür ve olay azdır; politikaları sıralamak için kullanılmaz (T14). (2) Yanlış alarmlar karar kazancını büyük ölçüde siler. (3) Bir uçuş yaklaşık 5–10 s sürer; sürenin yaklaşık yarısı `ChangeBelief` güncellemesidir (T14 bütçesi). (4) `RETURN` ve `WAIT` kuralları ortamdadır, `follow` bunları bilmez.
 - Sıradaki görev: T08 — İzlenebilir görev animasyonu (ilk demo)
 - Kullanıcı onayı: Onaylandı (2026-12-28), commit + push
+
+## T08 — İzlenebilir görev animasyonu (ilk demo)
+- Durum: Tamamlandı, kullanıcı incelemesi bekliyor
+- Onaylanan parametreler: D-039, D-040, D-041
+- Değiştirilen dosyalar: `src/agriswarm/visualization.py` (yeni), `src/agriswarm/replay.html` (yeni), `scripts/demo_help.py` (yeni), `tests/test_visualization.py` (yeni), `pyproject.toml`, `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe -m pytest -q <dosya>` (on iki test dosyası paralel, `OPENBLAS_NUM_THREADS=1`)
+  - `.venv/Scripts/python.exe scripts/demo_help.py --config configs/experiment.yaml --seed 44`
+- Test sonucu (gerçek): 347 passed (15 T08 + 332 önceki). Testler ve ek koşular senaryoda üç hata buldu, üçü de düzeltildi: B, A'nın üssünün üzerinden geçmeye çalışıyordu; A'nın zaten tarayacağı şeride giriyordu; dönüşte A ile karşı karşıya kilitleniyordu (seed 46, 675 adım). Ortam kodu değişmedi. Replay Chrome'da gözle kontrol edildi, konsol hatası yok.
+- İlk incelemede kullanıcının düzeltmesi: B'nin geçtiği yeri A yeniden tarıyordu, çünkü B orada hiç Survey yapmıyordu; ayrıca çağrı bir ile sınırlıydı. İkisi de değişti (D-041).
+- Örnek çıktı (experiment, seed 44, yeni kötüleşme, 66 olay hücresi): A t=255'te çağırır, B t=256'da görür.
+
+| Uçuş | Çağrı | B'nin gittiği | A'nın Survey'i | Ödül A / B | B bölgesinde taranmayan |
+|---|---:|---:|---:|---:|---:|
+| B gider | 38 | 10 | 246 | 499,8 / 249,5 | 1377 hücre |
+| B gitmez | 42 | 0 | 280 | 469,2 / 258,7 | 0 |
+
+- Ölçüm (experiment, seed 42, 43, 46–55; 12 uçuş, B hep gider): A'nın bölgesi hep tam tarandı. B, A yerine 0–42 çekim yaptı; A uçuş sonunda en çok 34 enerji artırdı. B kendi bölgesinde 0–1071 hücre bıraktı.
+- Açık sorunlar: (1) Seçilmiş örnektir; yardımın değeri hakkında sonuç değildir. (2) Atlamak A'ya çekim başına yaklaşık 1 enerji kazandırır: şerit tamamen taranmadıkça A yolu yine uçar ve artan enerjisini kullanmaz (temel politika kendi bölgesinde kalır). (3) A atladığı yerin ölçüm değerini görmez, bu yüzden orası için çağrı da yapamaz; ham ölçüm paylaşımı (D-023) kullanıcıya soruldu. (4) Sınırsız çağrı aynı olay için art arda çağrı üretir; hepsine gitmek B'nin bölgesinin çoğunu boş bırakabilir. (5) İlk çağrılan hücre (14, 12) olayın iki hücre dışındadır (gerçek değişim 0,14). Hangi çağrının değdiği ve hedef seçimi T09'dadır. (6) T07'nin açık sorunları sürer; T09'dan önce değişim modelinin düzeltilmesi ayrıca sorulacak.
+- Sıradaki görev: T09 — Eşik ve beklenen karar değeri politikaları
+- Kullanıcı onayı: Onaylandı (2026-12-29), görsel yenileme isteğiyle; yerel commit, push onayı bekleniyor

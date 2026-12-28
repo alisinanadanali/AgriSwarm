@@ -6,7 +6,7 @@
 adaptif tarama kararlarını öğrenmesini general-sum stokastik oyun olarak modelleyen bir MARL
 (CTDE, MAPPO varyantı) projesi.
 
-> **Durum:** T07 — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, PettingZoo ortamı, general-sum ödül ve öğrenmesiz üç baseline. Henüz öğrenen politika veya eğitim kodu yoktur;
+> **Durum:** T08 — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, PettingZoo ortamı, general-sum ödül, öğrenmesiz üç baseline ve kayıttan oynayan HTML replay. Henüz öğrenen politika veya eğitim kodu yoktur;
 > herhangi bir sonuç iddiası bulunmaz. Ortam ve sensörler sentetiktir.
 
 Plan ve çalışma protokolü: [`AgriSwarm_PROJECT_ROADMAP.md`](AgriSwarm_PROJECT_ROADMAP.md) ·
@@ -100,4 +100,17 @@ $env:OPENBLAS_NUM_THREADS = 1
 
 Yaklaşık 1–2 dakika sürer.
 
-Diğer komutlar (`evaluate`, `train`, `visualization`) ilgili görevlerde uygulanıp doğrulandıkça buraya eklenecek.
+## Uçuş replay'i: B yardıma gider / gitmez (T08)
+
+```powershell
+.venv\Scripts\python.exe scripts\demo_help.py --config configs\experiment.yaml --seed 44
+start outputs\help_experiment_s44.html
+```
+
+Senaryo elle yazılmıştır, politika değildir. Kaydedilmiş uçuştan HTML'i yeniden üretmek için:
+
+```powershell
+.venv\Scripts\python.exe -m agriswarm.visualization --episode outputs\help_experiment_s44.json
+```
+
+Diğer komutlar (`evaluate`, `train`) ilgili görevlerde uygulanıp doğrulandıkça buraya eklenecek.

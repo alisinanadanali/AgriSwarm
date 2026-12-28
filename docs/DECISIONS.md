@@ -304,3 +304,27 @@
 - Gerekçe: Yardımın etkisi ayrı ölçülebilir.
 - Etkilenen config/dosya: `src/agriswarm/policies/baselines.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: Varyans politikası doğrudan ölçüm varyansını kullanır; bu değere bağlı olmadığından sürprize tepki vermez. Adayları temel uçuşun çekim noktalarıdır.
+
+### D-039 | 2026-12-28 | T08
+- Karar: Replay biçimi
+- Kullanıcının seçimi: Kayıttan oynayan, tarayıcıda açılan tek HTML dosyası; oynat/durdur, zaman çubuğu, tek adım, "çağrıya git"
+- Alternatif: Matplotlib ile GIF (kare atlar, durdurulup incelenemez)
+- Gerekçe: Bir adımlık çağrı gecikmesi görünür kalır; yeni bağımlılık gerekmez.
+- Etkilenen config/dosya: `src/agriswarm/visualization.py`, `src/agriswarm/replay.html`, `pyproject.toml` (html dosyası pakete girer)
+- Geçerlilik / yeniden gözden geçirme koşulu: Harita karesi değil, değişen hücreler saklanır (deney: iki uçuş 2,1 MB). Değerler yuvarlanır: olasılık 0,01, belirsizlik 0,001. **Kullanıcının görsel tercihi:** varsayılan katman stres tahminidir ve yeşil-sarı-kırmızı renklenir; bugün taranmamış yer soluktur; drone, Inspection (büyüteç), Survey (vizör) ve çağrı (radyo dalgası, hedef iğnesi) kendi simgeleriyle çizilir. Yan yana politika karşılaştırması ve estetik T16'dadır.
+
+### D-040 | 2026-12-28 | T08
+- Karar: Bilgi katmanları
+- Kullanıcının seçimi: A'nın ve B'nin bildiği iki ayrı harita (stres tahmini, olay olasılığı veya belirsizlik; taranmamış yer), olay kaydı ve başta kapalı gözlemci paneli
+- Alternatif: Gözlemci paneli hep açık
+- Gerekçe: Gizli bilgi drone'un bildiğiyle karışmaz. Ödül de gizli gerçekten hesaplandığı için gözlemci panelindedir.
+- Etkilenen config/dosya: `src/agriswarm/visualization.py`, `src/agriswarm/replay.html`
+- Geçerlilik / yeniden gözden geçirme koşulu: Diğer drone son yayınladığı yerde çizilir. Sapma iki uçuşun karşılaştırmasıdır, B'nin bilgisi değildir; bu yüzden olay kaydının yanında durur.
+
+### D-041 | 2026-12-28 | T08
+- Karar: Gösterim senaryosu
+- Kullanıcının seçimi: Aynı tarla ve aynı çağrıyla iki uçuş: B gider / B gitmez. A, olay olasılığı 0,9'u geçtikçe çağırır ve rotasına devam eder; giden B, çağrılan hücreyi ve dört komşusunu Inspection ile inceler. **İlk incelemede kullanıcı düzeltti:** çağrı sayısı bir ile sınırlı değildir; B gidiş ve dönüşte A'nın taranmamış şeridini de Survey ile tarar, A "taradım" yayınıyla orayı atlar
+- Alternatif: A merkezi inceler, B çevreyi Survey ile tarar
+- Gerekçe: B'nin sapması ve taramadan bıraktığı yer iki uçuşun farkından doğrudan okunur.
+- Etkilenen config/dosya: `scripts/demo_help.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Elle yazılmıştır, politika değildir; 0,9 yalnız gösterim eşiğidir. Uygulama ayrıntıları: B başladığı incelemeyi bitirir, sonra en yeni geçerli çağrıya bakar; A'dan önce varabileceği şeridi seçer; engellenince yana çekilir. Ham ölçüm paylaşılmaz (D-023 değişmedi). Tek seçilmiş örnek yardımın değdiğini veya değmediğini göstermez (T09).

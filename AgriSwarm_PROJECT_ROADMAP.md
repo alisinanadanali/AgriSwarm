@@ -105,7 +105,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Ödül | Gerçek hata maliyetindeki azalma + 0,1 × belirsizlik azalması: `α G + β G_i − λ E_i`; 0,5 / 0,5 / 0,01 | Onaylı (D-030, D-031, D-033) | T06 |
 | Eylem kısıtları | Erken dönüş, isteğe bağlı bekleme ve taranmış yere tekrar Survey kapalı | Onaylı (D-034, D-035, D-036) | T06/T07 |
 | Öğrenme | Ayrı actor, merkezi ve ayrı getirili critic ile PPO | Öneri | T10 |
-| Görselleştirme | Önce Matplotlib/animasyon; web arayüzü sonra | Kısmen (D-001) | T08/T16 |
+| Görselleştirme | Kayıttan oynayan tek HTML replay; gizli bilgi ayrı ve başta kapalı panelde; dashboard sonra | Onaylı (D-039–D-041); dashboard açık | T08/T16 |
 
 Bir değer onaylandığında `configs/` içindeki yapılandırmaya ve karar günlüğüne yazılır. Testlerde küçük grid ve kısa görev; araştırma çalıştırmalarında ayrı konfigürasyon kullanılır. Gerçek uçuş menzili ya da tarama hassasiyeti iddiası yoktur.
 
@@ -343,7 +343,7 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **İnceleme:** Rota, kapsama ve enerji karşılaştırması. Bu henüz MARL sonucu değildir.
 - **Durum:** Onaylandı (D-035–D-038).
 
-#### [ ] T08 — İzlenebilir görev animasyonu (ilk demo)
+#### [x] T08 — İzlenebilir görev animasyonu (ilk demo)
 - **Sor:** Önce terminal/Matplotlib animasyonu mu, HTML replay mi? Hangi bilgi katmanları gösterilsin?
 - **Kod:** Gizli gerçek harita (debug), iki drone'un yerel haritası, belirsizlik, rotalar, batarya, mod ve ödül bileşenleri. Olay kaydı: çağrı, alınma, karar, önerilen hedef, asıl rota, sapma, kendi bölgesinde kalan taranmamış yer. Çağrı alanları önce elle yazılmış bir senaryoyla doğrulanır. **İlk demonstrasyon öğrenme gerektirmez.**
 - **Doğrula:** Replay aynı kaydedilmiş episode'u yeniden canlandırır; gizli harita yalnız gözlemci/debug katmanındadır; çağrı ile alınma arasındaki gecikme görünür.
@@ -530,7 +530,7 @@ Metrikler öncelik sırasındadır. İlk grup sağlanmadan diğerleri başarı s
 
 ## 8. Hedef komut arayüzü (henüz uygulanmadı)
 
-Her komut ilgili görevde geliştirildikten sonra gerçek örneklerle README'ye girer. Kurulum ve pytest dışındakiler hedef sözleşmedir; şu an çalıştıkları iddiası yoktur.
+Her komut ilgili görevde geliştirildikten sonra gerçek örneklerle README'ye girer. Kurulum, pytest ve `visualization` dışındakiler hedef sözleşmedir; şu an çalıştıkları iddiası yoktur.
 
 ```bash
 # Kurulum (T00'da doğrulandı; Windows komutları README'de)
@@ -550,7 +550,7 @@ python -m agriswarm.train --config configs/debug.yaml --algorithm gs_mappo --see
 python -m agriswarm.train --config configs/experiment.yaml --algorithm gs_mappo --seed 42
 python -m agriswarm.evaluate --config configs/experiment.yaml --policy gs_mappo --checkpoint <path> --seed 1001
 
-# Kaydedilmiş episode (T08/T16)
+# Kaydedilmiş episode (T08'de uygulandı; T16'da genişler)
 python -m agriswarm.visualization --episode <episode.json>
 ```
 
@@ -564,7 +564,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038 ile kapandı. İlk eksik görev **T08**'dir; yalnız §4'teki T08 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041 ile kapandı. İlk eksik görev **T09**'dur; yalnız §4'teki T09 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 

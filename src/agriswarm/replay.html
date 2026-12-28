@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgriSwarm replay</title>
+<style>
+:root { color-scheme: light; --surface:#fff; --page:#f5f5f3; --ink:#191919; --muted:#666; --line:#d9d9d6;
+  --route:#f47230; --plan:#666; --low:#cce3fd; --high:#0e3d7e; --hidden:#fff6e5; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
+main { max-width:1360px; margin:0 auto; padding:16px; }
+h1 { font-size:20px; margin:0 0 2px; } h2 { font-size:16px; margin:0 0 6px; }
+.note { color:var(--muted); margin:0 0 12px; }
+.bar { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px; }
+.maps { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap:12px; }
+.maps .card { margin:0; min-width:0; } .maps { margin-bottom:12px; }
+canvas { width:100%; display:block; border:1px solid var(--line); }
+button, select { font:inherit; padding:5px 11px; border:1px solid #aaa; border-radius:6px; background:#fff; color:var(--ink); cursor:pointer; }
+button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline:3px solid #257de0; outline-offset:1px; }
+.group { display:inline-flex; gap:4px; align-items:center; }
+.time { position:relative; margin-top:10px; } .time input { width:100%; margin:0; }
+#ticks { position:relative; height:16px; margin:0 8px; }
+#ticks i { position:absolute; top:2px; width:2px; height:12px; background:var(--route); }
+.num { font-variant-numeric:tabular-nums; }
+.stats { display:grid; grid-template-columns:repeat(4, auto); gap:2px 14px; margin-top:8px; }
+.stats span { color:var(--muted); font-size:13px; } .stats b { font-weight:600; }
+.mode { color:#fff; font-size:13px; font-weight:600; padding:2px 9px; border-radius:10px; margin-left:6px; }
+.key { display:inline-flex; align-items:center; gap:5px; } .key canvas { border:0; }
+.legend { display:flex; flex-wrap:wrap; gap:4px 16px; color:var(--muted); font-size:13px; align-items:center; }
+.ramp { display:inline-block; width:90px; height:10px; vertical-align:middle; margin:0 5px; border:1px solid var(--line); }
+table { border-collapse:collapse; width:100%; } td, th { text-align:left; padding:3px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+#logbox { max-height:300px; overflow-y:auto; position:relative; }
+#log tr { cursor:pointer; } #log tr.future { color:#8a8a8a; } #log tr.now { background:#fdeadf; }
+td.r, th.r { text-align:right; }
+#observer { background:var(--hidden); border:2px dashed #b07800; } summary { cursor:pointer; font-weight:600; }
+#obsbody { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap:16px; margin-top:10px; }
+#tip { position:fixed; pointer-events:none; background:var(--ink); color:#fff; padding:4px 8px; border-radius:5px; font-size:13px; display:none; z-index:5; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<p class="note" id="note"></p>
+
+<div class="card">
+  <div class="bar">
+    <span class="group" id="flights" role="group" aria-label="Uçuş"></span>
+    <span class="group" id="layers" role="group" aria-label="Harita katmanı"></span>
+  </div>
+  <div class="bar" style="margin-top:10px">
+    <button id="play">Oynat</button>
+    <span class="group"><button id="back" aria-label="Bir adım geri">−1</button><button id="next" aria-label="Bir adım ileri">+1</button></span>
+    <button id="tocall">Sonraki çağrı</button>
+    <label>Hız <select id="speed"><option value="2">2 adım/s</option><option value="20" selected>20 adım/s</option><option value="60">60 adım/s</option><option value="180">180 adım/s</option></select></label>
+    <b class="num" id="clock"></b>
+  </div>
+  <div class="time"><div id="ticks"></div><input type="range" id="slider" min="0" value="0" aria-label="Adım"></div>
+</div>
+
+<div class="maps" id="maps"></div>
+
+<div class="card legend">
+  <span id="ramp"></span>
+  <span>canlı renk: bugün tarandı</span><span>soluk ve çizgili: taranmadığını sandığı yer, renk geçmişten tahmin</span>
+  <span id="keys" class="legend"></span>
+</div>
+
+<div class="card">
+  <h2>Olaylar ve sapma</h2>
+  <p class="num" id="deviation"></p>
+  <div id="logbox"><table id="log"></table></div>
+</div>
+
+<details class="card" id="observer">
+  <summary>Gözlemci paneli: gizli gerçek. Drone'lar bunu görmez.</summary>
+  <div id="obsbody">
+    <div>
+      <h2>Gerçek harita, gerçek konumlar <select id="truthlayer" aria-label="Gerçek harita katmanı"><option value="stress">bugünkü stres</option><option value="change">son uçuştan beri değişim</option></select></h2>
+      <canvas id="truth"></canvas>
+      <p class="legend" style="margin:8px 0 0">
+        <span id="truthramp"></span>
+        <span>siyah çerçeve: olay hücresi</span><span>- - B'nin diğer uçuştaki yolu</span></p>
+    </div>
+    <div>
+      <h2>Bu adıma kadar toplam ödül</h2>
+      <table class="num" id="reward"></table>
+      <p class="note" style="margin-top:8px">Kazançlar bölgeye, enerji ve ödül drone'a göredir. Ödül gizli gerçekten hesaplandığı için buradadır.</p>
+      <p id="kind"></p>
+    </div>
+  </div>
+</details>
+</main>
+<div id="tip"></div>
+
+<script type="application/json" id="data">__EPISODE__</script>
+<script id="core">
+// Kaydı çözer: başlangıç haritası + adım adım değişen hücreler. DOM kullanmaz.
+function makeDecoder(rec) {
+  let frame = -1, maps = null;
+  return function seek(k) {
+    if (maps === null || k < frame) {
+      maps = {}; frame = 0;
+      for (const name in rec.init) maps[name] = rec.init[name].slice();
+    }
+    for (; frame < k; frame++)
+      for (const name in maps) {
+        const d = rec.diff[name][frame];
+        for (let j = 0; j < d.length; j += 2) maps[name][d[j]] = d[j + 1];
+      }
+    return maps;
+  };
+}
+</script>
+<script>
+const ep = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const [H, W] = ep.shape, AB = ["A", "B"];
+const ACTION = {NORTH:"kuzeye", SOUTH:"güneye", EAST:"doğuya", WEST:"batıya", SURVEY:"Survey", INSPECT:"Inspection", WAIT:"bekleme", RETURN:"dönüş"};
+const STATUS = {working:"çalışıyor", returning:"dönüyor", landed:"indi"};
+const LAYERS = {stress:"Stres haritası", event_prob:"Olay olasılığı", w_std:"Belirsizlik"};
+const fmt = (v, n = 1) => v.toLocaleString("tr-TR", {minimumFractionDigits:n, maximumFractionDigits:n});
+
+let f = 0, k = 0, layer = "stress", truthLayer = "stress", timer = null, seekers = [], shown = [];
+let stdMax = 1;
+for (const fl of ep.flights) for (const d of fl.drones) {
+  for (const v of d.init.w_std) stdMax = Math.max(stdMax, v);
+  for (const s of d.diff.w_std) for (let j = 1; j < s.length; j += 2) stdMax = Math.max(stdMax, s[j]);
+}
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const LOW = rgb("#cce3fd"), HIGH = rgb("#0e3d7e"), MID = rgb("#efefef"), RED = rgb("#dc3c3d"), BLUE = rgb("#1b64be");
+
+// Bitki sağlığı renklendirmesi: yeşil (sağlıklı) - sarı - kırmızı (stresli)
+const STRESS_MAX = 80, STRESS = ["#0b6b35", "#4fae4a", "#b5da63", "#fdf07e", "#fdb052", "#ec5a36", "#a50f22"].map(rgb);
+function stressColor(v) {
+  const t = Math.max(0, Math.min(1, v / STRESS_MAX)) * (STRESS.length - 1), n = Math.min(STRESS.length - 2, Math.floor(t));
+  return mix(STRESS[n], STRESS[n + 1], t - n);
+}
+const STRESS_CSS = `linear-gradient(90deg,${STRESS.map(c => `rgb(${c})`).join(",")})`;
+
+function raster(cv, color) {
+  const width = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, s = width / W;
+  cv.style.height = H * s + "px";
+  cv.width = Math.round(width * dpr); cv.height = Math.round(H * s * dpr);
+  const small = document.createElement("canvas"); small.width = W; small.height = H;
+  const sc = small.getContext("2d"), im = sc.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) { const c = color(i); im.data.set([c[0], c[1], c[2], 255], 4 * i); }
+  sc.putImageData(im, 0, 0);
+  const g = cv.getContext("2d");
+  g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0);
+  g.px = 1 / s;  // bir ekran pikselinin hücre cinsinden boyu
+  g.strokeStyle = "#191919"; g.lineWidth = g.px; g.setLineDash([4 * g.px, 4 * g.px]);
+  g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); g.setLineDash([]);
+  return g;
+}
+function path(g, pos, end, color, width, dash = []) {
+  for (const [c, w] of [["#ffffffcc", width + 2], [color, width]]) {
+    if (dash.length && c !== color) continue;
+    g.strokeStyle = c; g.lineWidth = w * g.px; g.setLineDash(dash.map(d => d * g.px)); g.lineJoin = "round";
+    g.beginPath(); g.moveTo(pos[0][1] + .5, pos[0][0] + .5);
+    for (let i = 1; i <= end; i++) g.lineTo(pos[i][1] + .5, pos[i][0] + .5);
+    g.stroke();
+  }
+  g.setLineDash([]);
+}
+// --- simgeler: ekran pikseli cinsinden çizilir, merkez (0, 0) ---
+const COLOR = ["#1552b0", "#8a1a9b"], CALL = "#d6006c", INK = "#191919";
+function at(g, p, f) { g.save(); g.translate(p[1] + .5, p[0] + .5); g.scale(g.px, g.px); g.lineCap = "round"; g.lineJoin = "round"; f(g); g.restore(); }
+function cased(g, color, width, shape) {  // beyaz kenarlı çizgi: her zeminde okunur
+  for (const [c, w] of [["#fff", width + 2.5], [color, width]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); shape(g); g.stroke(); }
+}
+function drone(g, i, spin, ghost) {  // dört rotorlu; ghost: yalnız son yayınlanan yer
+  if (ghost) { g.globalAlpha = .75; g.setLineDash([3, 3]); g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 23, 0, 7); g.stroke(); g.setLineDash([]); }
+  cased(g, INK, 3, g => { for (const s of [-1, 1]) { g.moveTo(-11, -11 * s); g.lineTo(11, 11 * s); } });
+  for (const x of [-11, 11]) for (const y of [-11, 11]) {
+    g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = "#ffffffd0"; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+    const a = spin * 1.1 + (x * y > 0 ? 0 : 1);
+    g.lineWidth = 2; g.beginPath(); g.moveTo(x - 5 * Math.cos(a), y - 5 * Math.sin(a)); g.lineTo(x + 5 * Math.cos(a), y + 5 * Math.sin(a)); g.stroke();
+  }
+  g.beginPath(); g.roundRect(-8, -8, 16, 16, 5); g.fillStyle = ghost ? "#fff" : COLOR[i]; g.fill(); g.strokeStyle = ghost ? COLOR[i] : "#fff"; g.lineWidth = 2; g.stroke();
+  g.fillStyle = ghost ? COLOR[i] : "#fff"; g.font = "700 12px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(AB[i], 0, .5);
+}
+function surveyFrame(g, half) {  // kameranın gördüğü geniş alan: vizör köşeleri
+  g.fillStyle = "#ffffff70"; g.fillRect(-half, -half, 2 * half, 2 * half);
+  const c = half * .5;
+  cased(g, INK, 2, g => { for (const x of [-1, 1]) for (const y of [-1, 1]) { g.moveTo(x * half, y * (half - c)); g.lineTo(x * half, y * half); g.lineTo(x * (half - c), y * half); } });
+}
+function lens(g, r, w) {  // büyüteç: Inspection
+  cased(g, INK, w, g => { g.arc(0, 0, r, 0, 7); g.moveTo(r * .71, r * .71); g.lineTo(r * 1.5, r * 1.5); });
+}
+function waves(g, age) {  // radyo dalgası: çağrı
+  for (const [n, r] of [27, 34, 41].entries()) {
+    if (age >= 0 && n > age) continue;
+    cased(g, CALL, 3, g => { g.arc(0, 0, r, -.6, .6); g.moveTo(r * Math.cos(Math.PI - .6), r * Math.sin(Math.PI - .6)); g.arc(0, 0, r, Math.PI - .6, Math.PI + .6); });
+  }
+}
+function pin(g) {  // çağrının hedefi: ucu hücrede duran uyarı iğnesi
+  g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-4, -9, -12, -13, -12, -22); g.arc(0, -22, 12, Math.PI, 0); g.bezierCurveTo(12, -13, 4, -9, 0, 0); g.closePath();
+  g.fillStyle = CALL; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+  g.fillStyle = "#fff"; g.font = "800 17px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("!", 0, -21.5);
+}
+function tag(g, p, text, color) {  // drone'un yanındaki etiket; harita dışına taşmaz
+  at(g, p, g => {
+    g.font = "700 12px system-ui"; const w = g.measureText(text).width + 14, x0 = (p[1] + .5) / g.px, x1 = (W - p[1] - .5) / g.px;
+    const x = Math.max(-x0 + 2, Math.min(-w / 2, x1 - w - 2)), y = (p[0] + .5) / g.px > 72 ? -66 : 44;
+    g.beginPath(); g.roundRect(x, y, w, 20, 6); g.fillStyle = color; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = "#fff"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(text, x + 7, y + 10.5);
+  });
+}
+function base(g, p) {
+  at(g, p, g => { g.translate(0, Math.max(0, 9 - (p[0] + .5) / g.px)); g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+    g.fillStyle = INK; g.font = "800 10px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("H", 0, .5); });
+}
+const isAct = (rec, t, name) => t >= 0 && rec.action[t] !== null && ep.actions[rec.action[t]] === name;
+// Drone'un şu anda ne yaptığı: [etiket, renk]
+function mode(rec) {
+  if (rec.status[k] === "landed") return ["İndi", "#666"];
+  if (rec.status[k] === "returning") return ["Üsse dönüyor", "#666"];
+  if (isAct(rec, k - 1, "INSPECT")) return ["Inspection", "#7a3b00"];
+  if (rec.calls.some(c => c.own && c.sent <= k && k < c.sent + 8)) return ["Çağrı gönderiyor", CALL];
+  if (rec.calls.some(c => !c.own && c.since <= k && k < c.since + 8)) return ["Çağrı aldı", CALL];
+  if (k && rec.blocked[k - 1]) return ["Engellendi", "#a32020"];
+  return isAct(rec, k - 1, "SURVEY") ? ["Survey", "#0b6b3a"] : ["Uçuyor", "#444"];
+}
+
+// Drone paneli: yalnız o drone'un kaydını alır. Gözlemci verisi buraya verilmez.
+function drawDrone(i, rec, maps) {
+  shown[i] = maps;
+  const max = layer === "event_prob" ? ep.scales.event_prob : stdMax;
+  // Bugün taranmamış yer soluk: rengi yalnız geçmişten gelen tahmindir
+  const g = raster($("map" + i), c => {
+    const rgb = layer === "stress" ? stressColor(maps.stress[c]) : mix(LOW, HIGH, Math.min(1, maps[layer][c] / max));
+    return maps.scanned[c] ? rgb : mix(rgb, [225, 225, 225], .5);
+  });
+  g.strokeStyle = "#5c5c5c66"; g.lineWidth = .8 * g.px; g.beginPath();
+  for (let c = 0; c < W * H; c++) if (!maps.scanned[c] && (c % W + (c / W | 0)) % 2) {
+    const x = c % W, y = (c / W) | 0; g.moveTo(x, y + 1); g.lineTo(x + 1, y);
+  }
+  g.stroke();
+  path(g, rec.pos, k, COLOR[i], 2);
+  base(g, ep.bases[i]);
+  // Tamamlanmış incelemeler: ikinci INSPECT adımında biter
+  for (let t = 1; t < k; t++) if (isAct(rec, t, "INSPECT") && isAct(rec, t - 1, "INSPECT") && !(t > 1 && isAct(rec, t - 2, "INSPECT") && rec.pos[t - 2] + "" === rec.pos[t] + ""))
+    at(g, rec.pos[t], g => lens(g, 3, 1.3));
+  const call = rec.calls.filter(c => c.since <= k && k <= c.until);
+  const [name, color] = mode(rec);
+  at(g, rec.other[k], g => { drone(g, 1 - i, 0, true); if (name === "Çağrı aldı") waves(g, -1); });
+  if (name === "Survey") at(g, rec.pos[k], h => surveyFrame(h, 1.5 / g.px));
+  at(g, rec.pos[k], h => {
+    if (name === "Inspection") lens(h, 25, 4);
+    if (name === "Çağrı gönderiyor") waves(h, k - call.filter(c => c.own).pop().sent);
+    drone(h, i, rec.status[k] === "landed" ? 0 : k, false);
+  });
+  for (const c of call) at(g, c.pos, pin);  // hedef hep üstte
+  if (["Inspection", "Çağrı gönderiyor", "Çağrı aldı"].includes(name)) tag(g, rec.pos[k], name, color);
+  $("mode" + i).textContent = name; $("mode" + i).style.background = color;
+  const a = k ? rec.action[k - 1] : null;
+  const act = a === null ? "–" : ACTION[ep.actions[a]] + (rec.blocked[k - 1] ? " (engellendi)" : "");
+  const c = call[call.length - 1];
+  $("stats" + i).innerHTML =
+    `<span>Batarya</span><b class="num">${rec.battery[k]} / ${ep.capacity[i]}</b><span>Durum</span><b>${STATUS[rec.status[k]]}</b>` +
+    `<span>Bölgesinde taranmamış</span><b class="num">${rec.own_left[k]} hücre</b><span>Son eylem</span><b>${act}</b>` +
+    `<span>Çağrı</span><b class="num">${c ? (c.own ? "gönderdi" : "aldı") + `, ${c.expires - k} adım geçerli` : "yok"}</b>` +
+    `<span>Konum</span><b class="num">(${rec.pos[k]})</b>`;
+}
+function drawObserver(fl) {
+  if (!$("observer").open) return;
+  const o = fl.observer;
+  const g = raster($("truth"), c => { if (truthLayer === "stress") return stressColor(o.true_stress[c]); const v = o.true_change[c] / 60; return mix(MID, v > 0 ? RED : BLUE, Math.min(1, Math.abs(v))); });
+  g.strokeStyle = "#191919"; g.lineWidth = 1.5 * g.px; g.beginPath();
+  const ev = (y, x) => y >= 0 && x >= 0 && y < H && x < W && o.is_event[y * W + x];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (ev(y, x)) {
+    if (!ev(y - 1, x)) { g.moveTo(x, y); g.lineTo(x + 1, y); } if (!ev(y + 1, x)) { g.moveTo(x, y + 1); g.lineTo(x + 1, y + 1); }
+    if (!ev(y, x - 1)) { g.moveTo(x, y); g.lineTo(x, y + 1); } if (!ev(y, x + 1)) { g.moveTo(x + 1, y); g.lineTo(x + 1, y + 1); }
+  }
+  g.stroke();
+  const ref = ep.flights[1 - f];
+  if (ref) path(g, ref.drones[1].pos, Math.min(k, ref.steps), "#666666", 1.5, [4, 4]);
+  fl.drones.forEach((d, i) => { path(g, d.pos, k, COLOR[i], 2); base(g, ep.bases[i]); });
+  fl.drones.forEach((d, i) => at(g, d.pos[k], h => drone(h, i, d.status[k] === "landed" ? 0 : k, false)));
+  const s = new Array(o.step_fields.length).fill(0);
+  for (let t = 0; t < k; t++) o.steps[t].forEach((v, j) => s[j] += v);
+  const sum = n => s[o.step_fields.indexOf(n)];
+  const row = (name, key, n) => `<tr><td>${name}</td><td class="r">${fmt(sum(key + "_a"), n)}</td><td class="r">${fmt(sum(key + "_b"), n)}</td></tr>`;
+  $("reward").innerHTML = `<tr><th></th><th class="r">A</th><th class="r">B</th></tr>` + row("Karar kazancı", "gain", 1) +
+    row("Bilgi kazancı (ağırlıklı)", "info", 1) + row("Harcanan enerji", "energy", 0) + row("<b>Ödül</b>", "reward", 1);
+  $("kind").textContent = `Gizli tür: ${o.kind}. Olay hücresi (|değişim| > ${fmt(ep.delta)}): ${o.is_event.reduce((a, b) => a + b, 0)}.`;
+}
+function drawLog(fl) {
+  const ref = ep.flights[1 - f];
+  if (ref) {
+    const j = Math.min(k, ref.steps), a = fl.drones[1], b = ref.drones[1];
+    const far = Math.abs(a.pos[k][0] - b.pos[j][0]) + Math.abs(a.pos[k][1] - b.pos[j][1]);
+    const more = a.own_left[k] - b.own_left[j];
+    $("deviation").innerHTML = `B, aynı adımda “${ref.label}” uçuşundaki yerinden <b>${far} hücre</b> uzakta; kendi bölgesinde ` +
+      `<b>${Math.abs(more)} hücre ${more < 0 ? "daha az" : "daha fazla"}</b> taranmamış yer var.`;
+  }
+  [...$("log").rows].forEach((r, i) => { const t = fl.events[i].t; r.className = t > k ? "future" : t === k ? "now" : ""; });
+  const past = [...$("log").rows].filter(r => r.className !== "future").pop();  // son olay görünür kalsın
+  $("logbox").scrollTop = past ? past.offsetTop - 220 : 0;
+}
+function draw() {
+  const fl = ep.flights[f];
+  $("clock").textContent = `t = ${k} / ${fl.steps}`; $("slider").value = k;
+  fl.drones.forEach((d, i) => drawDrone(i, d, seekers[i](k)));
+  drawLog(fl); drawObserver(fl);
+}
+function go(t) { k = Math.max(0, Math.min(ep.flights[f].steps, t)); draw(); }
+function stop() { cancelAnimationFrame(timer); timer = null; $("play").textContent = "Oynat"; }
+function play() {
+  if (timer !== null) return stop();
+  if (k >= ep.flights[f].steps) k = 0;
+  $("play").textContent = "Durdur";
+  let last = performance.now(), due = 0;
+  const tick = now => {
+    due += Math.min(now - last, 250) / 1000 * +$("speed").value; last = now;
+    const n = Math.floor(due); due -= n;
+    if (n) go(k + n);
+    if (k >= ep.flights[f].steps) stop(); else timer = requestAnimationFrame(tick);
+  };
+  timer = requestAnimationFrame(tick);
+}
+function press(box, i) { [...$(box).querySelectorAll("button")].forEach((b, j) => b.setAttribute("aria-pressed", i === j)); }
+function pickFlight(i) {
+  f = i; press("flights", i);
+  const fl = ep.flights[f];
+  seekers = fl.drones.map(makeDecoder);
+  $("slider").max = fl.steps;
+  $("ticks").innerHTML = fl.events.map(e => `<i style="left:${100 * e.t / fl.steps}%"></i>`).join("");
+  $("log").innerHTML = fl.events.map(e => `<tr data-t="${e.t}"><td class="num r">${e.t}</td><td><b>${AB[e.drone]}</b></td><td>${e.text}</td></tr>`).join("");
+  $("tocall").disabled = !fl.events.some(e => e.kind === "sent");
+  go(k);
+}
+function pickLayer(i) {
+  layer = Object.keys(LAYERS)[i]; press("layers", i);
+  if (layer === "stress") $("ramp").innerHTML = `Stres tahmini: 0 sağlıklı<i class="ramp" style="background:${STRESS_CSS}"></i>0,8 ve üstü stresli`;
+  else {
+  const top = layer === "event_prob" ? "1" : fmt(stdMax / ep.scales.w_std, 2);
+  $("ramp").innerHTML = `${LAYERS[layer]}${layer === "w_std" ? " (değişim tahmininin standart sapması)" : ""}: 0<i class="ramp" style="background:linear-gradient(90deg,var(--low),var(--high))"></i>${top}`;
+  }
+  draw();
+}
+function hover(cv, text) {
+  cv.addEventListener("mousemove", e => {
+    const b = cv.getBoundingClientRect(), x = Math.floor((e.clientX - b.left) / b.width * W), y = Math.floor((e.clientY - b.top) / b.height * H);
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const t = $("tip"); t.textContent = `(${y}, ${x}) ` + text(y * W + x); t.style.display = "block";
+    t.style.left = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 4) + "px"; t.style.top = e.clientY + 14 + "px";
+  });
+  cv.addEventListener("mouseleave", () => $("tip").style.display = "none");
+}
+
+document.title = "AgriSwarm: " + ep.title;
+$("title").textContent = `${ep.title} (${ep.config}, seed ${ep.seed})`; $("note").textContent = ep.note;
+$("maps").innerHTML = AB.map((n, i) => `<div class="card"><h2>${n}'${i ? "nin" : "nın"} bildiği <span class="mode" id="mode${i}"></span></h2><canvas id="map${i}"></canvas><div class="stats" id="stats${i}"></div></div>`).join("");
+$("flights").innerHTML = ep.flights.map(x => `<button>${x.label}</button>`).join("");
+$("layers").innerHTML = Object.values(LAYERS).map(x => `<button>${x}</button>`).join("");
+[...$("flights").children].forEach((b, i) => b.onclick = () => pickFlight(i));
+[...$("layers").children].forEach((b, i) => b.onclick = () => pickLayer(i));
+$("play").onclick = play;
+$("back").onclick = () => { stop(); go(k - 1); }; $("next").onclick = () => { stop(); go(k + 1); };
+$("slider").oninput = e => { stop(); go(+e.target.value); };
+$("tocall").onclick = () => { stop(); const s = ep.flights[f].events.filter(e => e.kind === "sent"); go((s.find(e => e.t > k) || s[0]).t); };
+$("log").onclick = e => { const r = e.target.closest("tr"); if (r) { stop(); go(+r.dataset.t); } };
+$("observer").ontoggle = draw; window.onresize = draw;
+[0, 1].forEach(i => hover($("map" + i), c => `stres ${fmt(shown[i].stress[c] / ep.scales.stress, 2)}, olay olasılığı ${fmt(shown[i].event_prob[c] / ep.scales.event_prob, 2)}, belirsizlik ${fmt(shown[i].w_std[c] / ep.scales.w_std, 3)}, ${shown[i].scanned[c] ? "tarandı" : "taranmadı"}`));
+hover($("truth"), c => `gerçek stres ${fmt(ep.flights[f].observer.true_stress[c] / 100, 2)}, değişim ${fmt(ep.flights[f].observer.true_change[c] / 100, 2)}`);
+const KEYS = [["kendisi", g => drone(g, 0, 1, false)], ["diğerinin son yayınladığı yer", g => drone(g, 1, 0, true)], ["Survey: geniş, kaba", g => surveyFrame(g, 13)],
+  ["Inspection: tek hücre, hassas (küçüğü: incelenmiş)", g => lens(g, 11, 3.5)], ["çağrı sinyali", g => { g.scale(.5, .5); waves(g, -1); }], ["çağrının hedefi", g => { g.translate(0, 16); pin(g); }], ["üs", g => at(Object.assign(g, {px:1}), [-.5, -.5], () => base(g, [-.5, -.5]))]];
+for (const [text, icon] of KEYS) {
+  const key = document.createElement("span"), cv = document.createElement("canvas"), dpr = window.devicePixelRatio || 1;
+  key.className = "key"; cv.width = cv.height = 48 * dpr; cv.style.width = cv.style.height = "48px";
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.translate(24, 24); g.lineCap = "round"; g.lineJoin = "round"; icon(g);
+  key.append(cv, text); $("keys").append(key);
+}
+$("truthlayer").onchange = e => { truthLayer = e.target.value; $("truthramp").innerHTML = truthRamp(); draw(); };
+const truthRamp = () => truthLayer === "stress" ? `sağlıklı<i class="ramp" style="background:${STRESS_CSS}"></i>stresli` : `iyileşme<i class="ramp" style="background:linear-gradient(90deg,#1b64be,#efefef,#dc3c3d)"></i>kötüleşme`;
+$("truthramp").innerHTML = truthRamp();
+press("layers", 0); pickFlight(0); pickLayer(0);
+</script>
+</body>
+</html>
