@@ -100,7 +100,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Enerji / zaman | Batarya = temel uçuş; yalnız dönüş zorunlu; Inspection 2 adım / 3 enerji | Onaylı (D-018) | T03a |
 | Çakışma | Çalışma irtifasında aynı hücre yasak; dönüş ayrı irtifada | Onaylı (D-019) | T03a |
 | Uçuş zinciri | Sonu olmayan dizi; rota eksiğin en yoğun olduğu yerden başlar | Onaylı (D-020–D-022) | T03b |
-| Bilgi | Yerel belief, sınırlı ve gecikmeli olay mesajı | Öneri | T04 |
+| Bilgi | Yerel belief; konum, durum ve "taradım" yayını; süreli çağrı; ham ölçüm paylaşılmaz | Onaylı (D-023–D-025) | T04 |
 | Olay tanımı | `s_d − s_(d−1) > δ`; etiket yalnız değerlendirmede | Öneri | T06 |
 | Ödül | Karar riskindeki azalma: `α G + β G_i − λ E_i` | Öneri | T06 |
 | Öğrenme | Ayrı actor, merkezi ve ayrı getirili critic ile PPO | Öneri | T10 |
@@ -307,13 +307,15 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 
 **Kapsama sözleşmesi (0.3):** Hücreyi hangi drone tararsa tarasın taranmış sayılır. Zaten taranmış hücreye harcanan Survey tekrar kaybıdır ve ayrı raporlanır. Kapsama, plana uygunlukla değil gerçekten taranan hücrelerle kaydedilir.
 
-#### [ ] T04 — Local observation ve yardım protokolü
-- **Sor:** Mesaj içeriği ve gecikmesi? Ham gözlem paylaşılsın mı? Yerel pencere boyutu?
+#### [x] T04 — Local observation ve yardım protokolü
+- **Kararlar:** D-023 (sürekli yayın), D-024 (yardım çağrısı), D-025 (actor girdisi).
 - **Kod:** Actor gözlemi, merkezi eğitim state'i, merkezi değerlendirme haritası ve mesaj kuralları ayrı. Asgari mesaj: olay kimliği, konum, zaman, yönlü sapma, güven, geçerlilik süresi. Öneri: `t` adımında üretilen ölçüm ve çağrı en erken `t+1` kararında görünür. Özet çağrı bağımsız sensör ölçümü sayılmaz ve belief'e ölçüm gibi işlenmez; ham gözlem paylaşılacaksa ölçüm kimliğiyle tekilleştirilir.
 - **Karar ayrımı:** A için yerinde inceleme ve çağrı gönderme **ayrı** kararlardır. B üç seçenekten birini seçer: planını sürdürmek, yakınındayken daha sonra bakmak, hemen yardıma gitmek. B'nin adayları aynı noktaya kilitlenmez: kümenin olası sınırı, belirsiz bir komşu veya kendi bölgesinde yayılımı sınayacak bir nokta. B'nin katkısı, A'nın merkez incelemesinin tekrarından ve B'nin olağan Survey'inden **fazla** ne öğrenildiğiyle ölçülür; olağan rota ile beklenen örtüşme düşülür.
 - **Zamanlama varsayımı:** Uçuş sırasında konumla eşlenmiş hızlı bir ön değerlendirme vardır. Sonuç ancak inişten sonra üretiliyorsa çağrıyı bir sonraki sortiye erteleyen **ayrı varyant** tanımlanır. Simülasyon gerçek uçuş veya hastalık tanısı gibi sunulmaz.
 - **Doğrula:** Tensor boyutları sabit; aynı izinli gözlemlere sahip iki farklı gizli gerçeklik eş actor girdisi üretir; bir adımın kararında o adım sonundaki ölçüm yoktur; mesaj kesilince diğer drone'un yerel haritası kendiliğinden değişmez; süresi dolan çağrı düşer; aynı ölçüm iki yoldan gelince bir kez sayılır; değerlendirme haritası actor girdisinde yoktur.
 - **İnceleme:** Çağrı öncesi, sırası ve sonrası için iki drone'un gözlemi ile merkezi state karşılaştırması.
+- **Uygulanan kapsam:** Bilgi ve mesaj katmanı. B'nin üç seçeneği ve A'nın ne zaman çağıracağı politika işidir (T09, T10/T13); çağrıyı sonraki sortiye erteleyen varyant yazılmadı.
+- **Durum:** Onaylandı (D-023–D-025).
 
 #### [ ] T05 — Multi-agent ortam API'si
 - **Sor:** Bitiş kuralı (öneri: iki drone da döndüğünde terminal, süre dolunca truncation)? Dönmüş drone'un davranışı?
@@ -556,7 +558,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022 ile kapandı. İlk eksik görev **T04**'tür; yalnız §4'teki T04 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025 ile kapandı. İlk eksik görev **T05**'tir; yalnız §4'teki T05 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 
@@ -572,7 +574,7 @@ Künyeler DOI kayıtlarından, içerik notları özetlerden alınmıştır; tam 
 
 - Low, Gordon, Dolan ve Khosla (2007), *Adaptive Sampling for Multi-Robot Wide-Area Exploration*, https://doi.org/10.1109/ROBOT.2007.363077 — Robot ekibini sıcak noktalara yönlendiren uyarlanabilir küme örneklemesi. Örtüşme: ilginç gözlem sonrası komşuları örnekleme (B2b).
 - Sadat, Wawerla ve Vaughan (2014), *Recursive Non-Uniform Coverage of Unknown Terrains for UAVs*, https://doi.org/10.1109/IROS.2014.6942790 — Kümelenmiş ilgi alanları için düzgün olmayan kapsama; şerit taramayla karşılaştırma. Örtüşme: kaba tarama ve seçici ayrıntı. Fark: burada iki drone aynı bataryayı kendi taraması ile diğerine yardım arasında paylaştırır.
-- Albani, Nardi ve Trianni (2017), *Field Coverage and Weed Mapping by UAV Swarms*, özellikle §II-C, https://doi.org/10.1109/IROS.2017.8206296 — Diğer İHA'lardan gelen bilginin hareketi yönlendirdiği merkezsiz tarama. Örtüşme: bulguyla diğer drone'u bir bölgeye çekme. **§II-C'nin tam metni bu revizyonda okunamadı; ayrıntılı karşılaştırma T04 öncesinde yapılacak.**
+- Albani, Nardi ve Trianni (2017), *Field Coverage and Weed Mapping by UAV Swarms*, özellikle §II-C, https://doi.org/10.1109/IROS.2017.8206296 — Diğer İHA'lardan gelen bilginin hareketi yönlendirdiği merkezsiz tarama. Örtüşme: bulguyla diğer drone'u bir bölgeye çekme. **§II-C'nin tam metni okunamadı (T04'te açık erişimli kopya 403 verdi); ayrıntılı karşılaştırma açık iştir.**
 - de Bruin, Ballari ve Bregt (2012), *Where and When Should Sensors Move? Sampling Using the Expected Value of Information*, https://doi.org/10.3390/s121216274 — Ölçüm yerini beklenen yanlış sınıflandırma maliyetine ve taşıma maliyetine göre seçme. Örtüşme: `L(p)` ve beklenen karar değeri (T06, B2c) bu fikrin devamıdır.
 - Carbone vd. (2022), *Monitoring and Mapping of Crop Fields with UAV Swarms Based on Information Gain*, https://doi.org/10.1007/978-3-030-92790-5_24 — Beklenen bilgi kazancıyla hedef seçen ve diğer İHA'ların olası hedeflerini hesaba katan tarla haritalama. Örtüşme: B2a ve gereksiz tekrarın azaltılması.
 - Westheider, Rückin ve Popović (2023), *Multi-UAV Adaptive Path Planning Using Deep Reinforcement Learning*, https://doi.org/10.1109/IROS55552.2023.10342516 — Karşı-olgusal katkıyla iş birlikçi çoklu İHA öğrenmesi. Örtüşme: öğrenilen uyarlanabilir izleme. Fark: burada ayrı getiriler ve yardımı reddetme seçeneği incelenir.
@@ -633,7 +635,7 @@ Kullanıcı kararıyla (D-017–D-020). 0.2'nin aşağıdaki kaydı tarihsel ola
 | V4 | 3 geçmiş uçuş, 7 gün aralık, rota kaynaklı eksikler, dört eşit katsayılı senaryo türü, `q` | T02b — onaylandı (D-011–D-013) |
 | V5 | Değişimde yerel Gauss karışımı, ilişki uzunluğu, 16 ölçüm sınırı | T02c — onaylandı (D-014–D-016) |
 | V6 | Üsler, maliyetler, batarya, çakışma ve dönüş kuralı | T03a — onaylandı (D-017–D-020) |
-| V7 | Bir adım mesaj gecikmesi; uçuş içi ön değerlendirme mümkün | T04 |
+| V7 | Bir adım mesaj gecikmesi; uçuş içi ön değerlendirme mümkün | T04 — gecikme onaylandı (D-024) |
 | V8 | `δ`, `C_FN`, `C_FP`, `α`, `β`, `λ` | T06 |
 | V9 | Önce otomatik bildirim, sonra öğrenilen talep | T10/T13 |
 | V10 | 2 × 2 matrisin T09 sonrasında pilot koşulması | T09 |

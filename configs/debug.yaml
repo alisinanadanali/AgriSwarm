@@ -27,6 +27,12 @@ drone:                 # batarya burada yazılmaz: temel uçuşun enerjisine eş
   energy: {move: 1, survey: 1, inspection: 3, wait: 1}
   inspection_steps: 2  # diğer eylemler 1 adım
 
+observation:           # drone'un bildikleri ve mesajlar (T04)
+  window_radius: 6     # 13 x 13 ayrıntılı pencere; komşu aktarımının menzili (D-016)
+  coarse_blocks: [6, 8]   # bütün tarlanın kaba özeti: satır, sütun
+  delay_steps: 1       # t adımındaki mesaj en erken t+1 kararında görünür
+  call_valid_strips: 2 # çağrının ömrü, şerit süresi cinsinden (deney 108, debug 22 adım)
+
 belief:                # nüfus öncülü ve q: scripts/compute_prior.py, ayrılmış seed 900000-900199
   prior_mean: 0.1617
   prior_var: 0.0354

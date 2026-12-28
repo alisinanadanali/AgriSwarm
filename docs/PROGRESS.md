@@ -105,3 +105,17 @@
 - Açık sorunlar: (1) Yeni öncüllerle yakalama ve yanlış işaretleme oranları ölçülmedi; T06'da `δ` seçilmeden önce ölçülmeli. (2) Telafi rotası eksiği kaydırarak sürdürür (D-021). (3) Yardım planı anomaliye tepki vermez; politika değildir.
 - Sıradaki görev: T04 — Local observation ve yardım protokolü
 - Kullanıcı onayı: Onaylandı (2026-12-28), commit + push
+
+## T04 — Local observation ve yardım protokolü
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-023, D-024, D-025
+- Değiştirilen dosyalar: `src/agriswarm/env/observation.py` (yeni), `configs/*.yaml` (`observation`), `scripts/plot_call.py` (yeni), `tests/test_observation.py` (yeni), `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe -m pytest -q <dosya>` (sekiz test dosyası paralel)
+  - `.venv/Scripts/python.exe scripts/plot_call.py --config configs/experiment.yaml --seed 42` (ve 43, 44)
+- Test sonucu (gerçek): 280 passed (20 T04 + 260 önceki)
+- Örnek çıktı (experiment, seed 44, yeni kötüleşme): A t=254'te ölçer, t=255'te çağırır, B t=256'da görür; çağrı t=364'te düşer. B'nin çağrı noktasındaki kendi olay olasılığı baştan sona 0,09 kalır, A'nınki 0,94'ten 1,00'a çıkar.
+- Süre (üç tek ölçüm): bir uçuşta harita güncelleme 3,4–4,8 s, iki drone'un gözlemi 0,4–0,6 s.
+- Açık sorunlar: (1) Seed 42 kalıcı türdedir (yeni kötüleşme yok), yine de olay olasılığı 0,91 ile gösterim çağrısı üretti ve sonra 0,66'ya indi; yeni öncüllerle yanlış alarm oranı T06'dan önce ölçülmeli. (2) Albani vd. (2017) §II-C karşılaştırması yapılamadı. (3) Yayın kaybı ve menzili modellenmedi.
+- Sıradaki görev: T05 — Multi-agent ortam API'si
+- Kullanıcı onayı: Onaylandı (2026-12-28), commit + push

@@ -176,3 +176,27 @@
 - Gerekçe: Kullanıcının araştırma tanımı.
 - Etkilenen config/dosya: `src/agriswarm/env/scenario.py` (`Season`), `src/agriswarm/env/forecast.py` (`FlightMemory`)
 - Geçerlilik / yeniden gözden geçirme koşulu: **Geçici varsayımlar:** her aralıkta tek tür, D-012'nin eşit ağırlıkları ve büyüklükleriyle; iyileşme, taban haritadan biriken sapmanın tamamını küçültür (stres birikmesin diye). Episode yine tek uçuştur (D-020). D-010, D-013 ve D-015'in koşulu gereği öncüller kullanıcı onayıyla bu diziden yeniden hesaplandı (200 ayrılmış seed, 10 uçuş ısınma, 5 aralık). Deney: öncül 0,1531 / 0,0349, `q` 0,000180, olay olasılığı 0,0881, olağan pay 0,1024. Debug: 0,1617 / 0,0354, 0,000484, 0,1365, 0,0395. O kararlardaki eski sayılar tarihseldir. Rotayı ters yönde uçmak T07'de karşılaştırma olarak denenecek (D-021).
+
+### D-023 | 2026-12-28 | T04
+- Karar: Sürekli yayın
+- Kullanıcının seçimi: Her drone her adımda konumunu, uçuş durumunu ve o adımda biten Survey'in yerini yayınlar; bir adım gecikmeyle ulaşır. Ham ölçüm, batarya ve belief paylaşılmaz
+- Alternatif: Ham ölçümlerin de paylaşılması (çağrıyı büyük ölçüde gereksizleştirir; ileride Ç1 kolu için kullanılabilir)
+- Gerekçe: Diğeri taranan yeri atlayabilir, yaklaşanı ve yardımın mesafesini görebilir; ölçülen değer uçuş sonuna kadar yerel kalır.
+- Etkilenen config/dosya: `src/agriswarm/env/observation.py`, `configs/*.yaml` (`observation`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Atlamanın kazancı küçüktür (deney: elle yazılmış örnekteki 6 çekim 6, bir tam şerit 14, art arda iki şerit 102 enerji). Yayın kayıpsız ve menzilsiz varsayılır. `valid_actions` değişmedi. Inspection "taradım" sayılmaz ve bildirilmez.
+
+### D-024 | 2026-12-28 | T04
+- Karar: Yardım çağrısı
+- Kullanıcının seçimi: İçerik: olay kimliği, konum, zaman, işaretli `z`, olay olasılığı, son geçerlilik adımı. `t`'de gönderilen en erken `t+1` kararında görünür. Ömür iki şerit süresi (deney 108, debug 22 adım). Drone başına tek etkin çağrı; cevap mesajı yok
+- Alternatif: 54 adım ömür ve açık kabul/ret mesajı
+- Gerekçe: Temel uçuşta sınıra dönüş en fazla 104 adım (debug 18) sürer; B yakınından geçerken bakabilir.
+- Etkilenen config/dosya: `src/agriswarm/env/observation.py`, `configs/*.yaml` (`delay_steps`, `call_valid_strips`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Uygulama ayrıntıları: olay kimliği tetikleyen ölçümün kimliğidir; `t`'deki ölçümün çağrısı en erken `t+1`'de gönderilir, `t+2`'de görülür; ömür gönderimden sayılır. `z` güncellemeden hemen önceki tahmine göredir (D-014); çevresi zaten şaşırtıcı çıkmış hücrede küçülür. Çağrıyı ne zaman yapmak gerektiği T09 ve T10/T13'tedir.
+
+### D-025 | 2026-12-28 | T04
+- Karar: Actor girdisi
+- Kullanıcının seçimi: 13 × 13 hücrelik ayrıntılı pencere, bütün tarla için 6 satır × 8 sütun kaba özet ve sayısal alanlar
+- Alternatif: Bütün harita tam çözünürlükte (katman başına 217 yerine 4800 değer)
+- Gerekçe: Yarıçap 6, komşu aktarımının menzilidir (D-016); girdi boyutu iki ayarda aynıdır.
+- Etkilenen config/dosya: `src/agriswarm/env/observation.py`, `configs/*.yaml` (`window_radius`, `coarse_blocks`)
+- Geçerlilik / yeniden gözden geçirme koşulu: **Uygulama seçimleri:** pencerede 7, kaba özette 4 katman ve 21 sayısal alan vardır (toplam 1396 değer). Stres seviyesi değil değişim (`w`) verilir. Atlanan uçuş sayısı `n/(n+1)` ile sıkıştırılır. Merkezi harita critic'e tam çözünürlükte sunulur; küçültme T10'dadır. İlişki uzunluğu değişirse (D-016) yarıçap yeniden bakılır.
