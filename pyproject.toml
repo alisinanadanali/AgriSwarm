@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "agriswarm"
 version = "0.0.1"
-description = "Adaptive crop health monitoring with general-sum multi-agent PPO (research prototype)"
+description = "Adaptive crop health monitoring with cooperative multi-agent PPO (research prototype)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

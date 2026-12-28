@@ -1,10 +1,11 @@
 # AgriSwarm
 
-**Adaptive Crop Health Monitoring with General-Sum Multi-Agent PPO** — araştırma prototipi.
+**Adaptive Crop Health Monitoring with Cooperative Multi-Agent PPO** — araştırma prototipi.
 
 İki multispektral drone'un, belirsizlik altında bitki sağlığı haritalaması, görev paylaşımı ve
-adaptif tarama kararlarını öğrenmesini general-sum stokastik oyun olarak modelleyen bir MARL
-(CTDE, MAPPO varyantı) projesi.
+adaptif tarama kararlarını öğrenmesini ortak çıkarlı bir takım problemi olarak modelleyen bir MARL
+(CTDE, MAPPO) projesi. Yol haritası 0.4 ile genel toplamlı oyundan ortak ödüle geçildi; ortam kodu henüz
+eski ödülü kullanır (T08b–T08d).
 
 > **Durum:** T08 — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, PettingZoo ortamı, general-sum ödül, öğrenmesiz üç baseline ve kayıttan oynayan HTML replay. Henüz öğrenen politika veya eğitim kodu yoktur;
 > herhangi bir sonuç iddiası bulunmaz. Ortam ve sensörler sentetiktir.

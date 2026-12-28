@@ -40,7 +40,7 @@
 - Etkilenen config/dosya: `configs/*.yaml`, `src/agriswarm/env/field.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: Sensör modeli (T02) veya genelleme testleri (T14) farklı desen gerektirirse.
 
-### D-006 | 2026-12-26 | T01
+### D-006 | 2026-12-26 | T01 — **sahiplik D-042 ile kalktı; yalnız başlangıç yönü**
 - Karar: Sorumluluk bölgeleri
 - Kullanıcının seçimi: Sabit dikey ikiye bölme; x < W/2 → Zone A (drone A), diğer → Zone B. Sınır geçişi serbest. Kümeler bölgelere eşit dağıtılmaz; bölge başına stres toplamı raporlanır.
 - Alternatif: Yatay bölme; üslere göre Voronoi; bölge başına eşit küme garantisi
@@ -145,7 +145,7 @@
 - Etkilenen config/dosya: `configs/*.yaml` (`drone`), `src/agriswarm/env/drone.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: Tek sert kısıt dönüştür. Rüzgâr gibi rastgele kayıp yoktur; eklenirse rezerv gerekir. Her adım en az 1 enerji harcadığından ayrı süre sınırı yoktur.
 
-### D-019 | 2026-12-28 | T03a — **erken dönüş D-034 ile kapatıldı**
+### D-019 | 2026-12-28 | T03a — **erken dönüş D-034 ile kapatıldı; geçiş hakkı D-045 ile değişti**
 - Karar: Çakışma ve dönüş
 - Kullanıcının seçimi: Çalışma irtifasında aynı hücre yasak. Ortak hedefte bölge sahibi geçer, diğeri bekler (1 adım, 1 enerji). Dönüş, drone'a özgü irtifada yapılır ve engellenmez
 - Alternatif: Farklı sabit irtifalar (yasaksız); yasağın dönüşte de geçerli olması (rezerv gerektirir)
@@ -177,7 +177,7 @@
 - Etkilenen config/dosya: `src/agriswarm/env/scenario.py` (`Season`), `src/agriswarm/env/forecast.py` (`FlightMemory`)
 - Geçerlilik / yeniden gözden geçirme koşulu: **Geçici varsayımlar:** her aralıkta tek tür, D-012'nin eşit ağırlıkları ve büyüklükleriyle; iyileşme, taban haritadan biriken sapmanın tamamını küçültür (stres birikmesin diye). Episode yine tek uçuştur (D-020). D-010, D-013 ve D-015'in koşulu gereği öncüller kullanıcı onayıyla bu diziden yeniden hesaplandı (200 ayrılmış seed, 10 uçuş ısınma, 5 aralık). Deney: öncül 0,1531 / 0,0349, `q` 0,000180, olay olasılığı 0,0881, olağan pay 0,1024. Debug: 0,1617 / 0,0354, 0,000484, 0,1365, 0,0395. O kararlardaki eski sayılar tarihseldir. Rotayı ters yönde uçmak T07'de karşılaştırma olarak denenecek (D-021).
 
-### D-023 | 2026-12-28 | T04
+### D-023 | 2026-12-28 | T04 — **ham ölçüm D-043 ile çağrıda taşınır**
 - Karar: Sürekli yayın
 - Kullanıcının seçimi: Her drone her adımda konumunu, uçuş durumunu ve o adımda biten Survey'in yerini yayınlar; bir adım gecikmeyle ulaşır. Ham ölçüm, batarya ve belief paylaşılmaz
 - Alternatif: Ham ölçümlerin de paylaşılması (çağrıyı büyük ölçüde gereksizleştirir; ileride Ç1 kolu için kullanılabilir)
@@ -193,7 +193,7 @@
 - Etkilenen config/dosya: `src/agriswarm/env/observation.py`, `configs/*.yaml` (`delay_steps`, `call_valid_strips`)
 - Geçerlilik / yeniden gözden geçirme koşulu: Uygulama ayrıntıları: olay kimliği tetikleyen ölçümün kimliğidir; `t`'deki ölçümün çağrısı en erken `t+1`'de gönderilir, `t+2`'de görülür; ömür gönderimden sayılır. `z` güncellemeden hemen önceki tahmine göredir (D-014); çevresi zaten şaşırtıcı çıkmış hücrede küçülür. Çağrıyı ne zaman yapmak gerektiği T09 ve T10/T13'tedir.
 
-### D-025 | 2026-12-28 | T04
+### D-025 | 2026-12-28 | T04 — **bölge girdileri D-046 ile kalktı**
 - Karar: Actor girdisi
 - Kullanıcının seçimi: 13 × 13 hücrelik ayrıntılı pencere, bütün tarla için 6 satır × 8 sütun kaba özet ve sayısal alanlar
 - Alternatif: Bütün harita tam çözünürlükte (katman başına 217 yerine 4800 değer)
@@ -241,7 +241,7 @@
 - Etkilenen config/dosya: `src/agriswarm/env/reward.py`, `src/agriswarm/env/parallel_env.py`, `src/agriswarm/env/scenario.py` (`Season.true_change`)
 - Geçerlilik / yeniden gözden geçirme koşulu: Ödül gizli gerçeği kullanır; gözlem, maske, `infos` ve merkezi state'e girmez, gerçek tarlada hesaplanamaz. Uçuştan uçuşa çok oynar; öğrenme gürültülü çıkarsa T12'de yeniden bakılır.
 
-### D-031 | 2026-12-28 | T06
+### D-031 | 2026-12-28 | T06 — **ana ödül D-042/D-044 ile değişti; yalnız kontrol için geçerli**
 - Karar: Ödül ağırlıkları
 - Kullanıcının seçimi: `α = 0,5`, `β = 0,5`, `λ = 0,01`
 - Alternatif: `λ = 0,05` (tam batarya 57 puan; ortalama uçuş kazancını, drone başına yaklaşık 59, neredeyse sıfırlar)
@@ -297,7 +297,7 @@
 - Etkilenen config/dosya: `src/agriswarm/env/drone.py` (`gap_first_route`)
 - Geçerlilik / yeniden gözden geçirme koşulu: Eksik, `missed + 1` ile ağırlıklanır. T03b betiği (`plot_season.py`) eski kuralı göstermeyi sürdürür.
 
-### D-038 | 2026-12-28 | T07
+### D-038 | 2026-12-28 | T07 — **"kendi bölgesinde kalır" kuralı D-042 ile kalkar (T08d)**
 - Karar: Baseline politikaları
 - Kullanıcının seçimi: Ana karşılaştırma varyans odaklı politika (tekrar taramaz, kendi bölgesinde kalır); random yalnız alt sınır; sabit şerit temel uçuş. Hiçbiri çağrı yapmaz veya yardıma gitmez (Ç0)
 - Alternatif: Varyans politikasının tekrar taramaya izin vermesi (denemede tarlanın %49'unu taradı)
@@ -328,3 +328,43 @@
 - Gerekçe: B'nin sapması ve taramadan bıraktığı yer iki uçuşun farkından doğrudan okunur.
 - Etkilenen config/dosya: `scripts/demo_help.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: Elle yazılmıştır, politika değildir; 0,9 yalnız gösterim eşiğidir. Uygulama ayrıntıları: B başladığı incelemeyi bitirir, sonra en yeni geçerli çağrıya bakar; A'dan önce varabileceği şeridi seçer; engellenince yana çekilir. Ham ölçüm paylaşılmaz (D-023 değişmedi). Tek seçilmiş örnek yardımın değdiğini veya değmediğini göstermez (T09).
+
+### D-042 | 2026-12-29 | Yol haritası 0.4 (D-006'nın sahiplik kuralının yerine)
+- Karar: Bölgeler ve oyun türü (kullanıcının önerisi)
+- Kullanıcının seçimi: Bölge sahipliği kalkar; sol/sağ yalnız başlangıç yönüdür. İki drone her yeri tarayabilir ve aynı ortak ödülü alır. Dönüş, tarlada bataryanın yettiği taranmamış yer kalmayınca açılır
+- Alternatif: Genel toplamlı ödülün ana deney kalması, ortak ödülün kontrol olması
+- Gerekçe: İki drone aynı işletmenin aynı amacına hizmet eder; bölgesel çıkar bizim eklediğimiz bir varsayımdı. Problem, bilgi değerine göre dinamik karar ile en geniş taramanın dengesi olur.
+- Etkilenen config/dosya: `AgriSwarm_PROJECT_ROADMAP.md` 0.4; kod T08b–T08d'de değişecek
+- Geçerlilik / yeniden gözden geçirme koşulu: İki batarya birlikte tarlayı ancak bir kez taramaya yeter; diğerinin bıraktığı yere gitmek toplam açığı kapatmaz. Genel toplamlı ödül kodda kontrol olarak kalır. D-019'un "bölge sahibi geçer" kuralı D-045 ile değişti.
+
+### D-043 | 2026-12-29 | Yol haritası 0.4
+- Karar: Çağrının içeriği
+- Kullanıcının seçimi: "Taradım" yayını sürer; çağrı, onu tetikleyen çekimin ölçümlerini de taşır (Survey'de 9 hücre). Başka ham ölçüm paylaşılmaz
+- Alternatif: Bütün ölçümlerin anında paylaşılması; karşılaştırma kolu olur (Ç4)
+- Gerekçe: Cevap kararı gerçek veriyle verilir ve çağrının değeri ölçülebilir kalır. Her şey paylaşılsaydı iki drone aynı haritayı görür, çağrı büyük ölçüde gereksizleşirdi.
+- Etkilenen config/dosya: T08b'de `src/agriswarm/env/observation.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Çağrı sayısı sınırsızdır (D-041); haberleşme bedeli yoktur. Bu yüzden her çekimi çağrıyla göndermek bir yan yoldur ve fiilen tam paylaşıma döner; T08c'de ölçülür, T13'te haberleşme sınırı sorulur.
+
+### D-044 | 2026-12-29 | Yol haritası 0.4 (D-030, D-033'ün genişletilmesi)
+- Karar: Takım ödülünün terimleri
+- Kullanıcının seçimi: Gerçek hata maliyetindeki azalma kalır; iki terim eklenir: (1) uçuş sonunda, üst üste atlandıkça büyüyen taranmamış hücre cezası, (2) belirsizlik azalmasının gerçek olay hücrelerinde daha yüksek ağırlık alması
+- Alternatif: Her Inspection'a sabit puan (gereksiz incelemeyi özendirir)
+- Gerekçe: Bugünkü ödül ikisini de zayıf karşılar: T08'in seed 44 örneğinde 1377 taranmamış hücre takımın bilgi kazancını yalnız 34 puan düşürdü; en riskli 5 hücreyi incelemek 3,4 puandır (T06).
+- Etkilenen config/dosya: T08c'de `src/agriswarm/env/reward.py`, `configs/*.yaml`
+- Geçerlilik / yeniden gözden geçirme koşulu: Ağırlıklar seçilmedi; yan yollar ölçülüp kullanıcıya sorulacak.
+
+### D-045 | 2026-12-29 | T08b (D-019'un geçiş hakkının yerine)
+- Karar: Aynı hücreye yönelen iki drone
+- Kullanıcının seçimi: Bataryası az olan geçer, diğeri bekler (1 adım, 1 enerji). Batarya da sürekli yayına girer (D-023'e ek), böylece sonuç öngörülebilir
+- Alternatif: Bugünkü kural: sol yarıda A, sağ yarıda B geçer
+- Gerekçe: Beklemek, enerjisi az olana daha pahalıdır.
+- Etkilenen config/dosya: `src/agriswarm/env/drone.py`, `src/agriswarm/env/observation.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: **Uygulama yorumu:** bataryalar eşitse eski yarı kuralı geçerlidir. Yayın bir adım gecikir, yani bilinen batarya bir adım öncesinindir. Duran veya inceleyen drone'un hücresine girilemez; yer değiştirmek isteyen iki drone da bekler.
+
+### D-046 | 2026-12-29 | T08b
+- Karar: Actor girdisinden bölge bilgisinin çıkması
+- Kullanıcının seçimi: `own_zone` katmanı kalkar; "bölgemde kalan" yerine "tarlada kalan taranmamış" oranı gelir
+- Alternatif: Katmanın "başlangıç tarafım" adıyla kalması
+- Gerekçe: Girdi küçülür ve eski bölge alışkanlığı öğretilmez.
+- Etkilenen config/dosya: `src/agriswarm/env/observation.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: İki drone iş bölümünü öğrenemezse (T12) yeniden bakılır.

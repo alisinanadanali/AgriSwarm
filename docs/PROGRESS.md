@@ -188,4 +188,11 @@
 - Ölçüm (experiment, seed 42, 43, 46–55; 12 uçuş, B hep gider): A'nın bölgesi hep tam tarandı. B, A yerine 0–42 çekim yaptı; A uçuş sonunda en çok 34 enerji artırdı. B kendi bölgesinde 0–1071 hücre bıraktı.
 - Açık sorunlar: (1) Seçilmiş örnektir; yardımın değeri hakkında sonuç değildir. (2) Atlamak A'ya çekim başına yaklaşık 1 enerji kazandırır: şerit tamamen taranmadıkça A yolu yine uçar ve artan enerjisini kullanmaz (temel politika kendi bölgesinde kalır). (3) A atladığı yerin ölçüm değerini görmez, bu yüzden orası için çağrı da yapamaz; ham ölçüm paylaşımı (D-023) kullanıcıya soruldu. (4) Sınırsız çağrı aynı olay için art arda çağrı üretir; hepsine gitmek B'nin bölgesinin çoğunu boş bırakabilir. (5) İlk çağrılan hücre (14, 12) olayın iki hücre dışındadır (gerçek değişim 0,14). Hangi çağrının değdiği ve hedef seçimi T09'dadır. (6) T07'nin açık sorunları sürer; T09'dan önce değişim modelinin düzeltilmesi ayrıca sorulacak.
 - Sıradaki görev: T09 — Eşik ve beklenen karar değeri politikaları
-- Kullanıcı onayı: Onaylandı (2026-12-29), görsel yenileme isteğiyle; yerel commit, push onayı bekleniyor
+- Kullanıcı onayı: Onaylandı (2026-12-29), görsel yenileme isteğiyle; commit + push
+
+## Yol haritası 0.4 revizyonu
+- Durum: Tamamlandı, onaylandı (2026-12-29), commit + push; kod, config ve test değişmedi
+- Onaylanan parametreler: D-042, D-043, D-044
+- Değiştirilen dosyalar: `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `pyproject.toml` (açıklama), `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Açık sorunlar: (1) Ortam ve ödül hâlâ 0.3 kurallarıyla çalışır. (2) T07 tablosu T08d'de yeniden ölçülecek. (3) Sınırsız ve bedava çağrı, her çekimi göndererek tam paylaşıma dönebilir (D-043).
+- Sıradaki görev: T08b — Ortak çıkarlı ortam
