@@ -27,7 +27,7 @@ from agriswarm.env.reward import (
     team_value,
     zone_sums,
 )
-from agriswarm.env.sensor import SURVEY, MeasurementId, Observation
+from agriswarm.env.sensor import INSPECTION, SURVEY, MeasurementId, Observation
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = load_config(ROOT / "configs" / "debug.yaml")
@@ -109,14 +109,16 @@ def test_finding_a_real_event_pays_and_a_false_alarm_costs(value):
     assert (cost_map(before, none, CFG) - cost_map(after, none, CFG))[0].sum() < 0
 
 
-def test_information_always_pays_more_for_stale_cells_and_less_for_repeats():
+def test_information_pays_for_first_surveys_and_inspections_and_more_for_stale_cells():
     before, after = measured(0.15)
     info = (cost_map(before, None, replace(CFG, signal=MODEL_RISK)) - cost_map(after, None, replace(CFG, signal=MODEL_RISK)))[1]
     assert (info[4:7, 2:5] > 0).all() and np.count_nonzero(info) == 9
-    first = info[5, 3]
     again = copy.deepcopy(after)
     again.update([Observation(MeasurementId(1, 1, 0, SURVEY, 5, 3), 0.15, 0.0225)])
-    assert 0 < CFG.info_weight * (after.direct.var - again.direct.var)[5, 3] / after.forecast.P0[5, 3] < first
+    assert again.direct.var[5, 3] < after.direct.var[5, 3]  # harita yine de kesinleşir
+    np.testing.assert_array_equal(again.direct.novel_var, after.direct.novel_var)  # ama değer getirmez
+    again.update([Observation(MeasurementId(1, 2, 0, INSPECTION, 5, 3), 0.15, 0.0025)])
+    assert again.direct.novel_var[5, 3] < after.direct.novel_var[5, 3]
     memory = FlightMemory((3, 3), BeliefConfig.from_dict(RAW["belief"]), RAW["belief"]["process_var_per_day"])
     everything = [Observation(MeasurementId(0, 0, 0, SURVEY, y, x), 0.15, 0.0225) for y in range(3) for x in range(3)]
     memory.absorb(0, 0.0, everything)

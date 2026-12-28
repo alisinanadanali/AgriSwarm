@@ -38,6 +38,7 @@ class Belief:
         self.last_t = np.full(shape, -1, dtype=np.int64)  # -1: bugün ölçülmedi
         self.count = np.zeros(shape, dtype=np.int64)  # bugünkü tekil ölçüm (iki mod)
         self.covered = np.zeros(shape, dtype=bool)  # bugün doğrudan Survey ile tarandı
+        self.novel_var = self.var.copy()  # aynı yere tekrarlanan Survey'ler sayılmadan varyans
         self._seen: dict[MeasurementId, Observation] = {}
 
     @classmethod
@@ -46,7 +47,7 @@ class Belief:
         if mean.shape != var.shape or not (np.isfinite(mean).all() and (var > 0).all()):
             raise ValueError("mean/var aynı biçimde, mean sonlu, var pozitif olmalı")
         b = cls(*mean.shape, BeliefConfig(0.0, 1.0), flight)
-        b.mean, b.var = mean.copy(), var.copy()
+        b.mean, b.var, b.novel_var = mean.copy(), var.copy(), var.copy()
         return b
 
     def has_seen(self, id: MeasurementId) -> bool:
@@ -67,6 +68,8 @@ class Belief:
             post = 1.0 / (1.0 / self.var[c] + 1.0 / ob.noise_var)
             self.mean[c] = post * (self.mean[c] / self.var[c] + ob.value / ob.noise_var)
             self.var[c] = post
+            if m.mode != SURVEY or not self.covered[c]:
+                self.novel_var[c] = 1.0 / (1.0 / self.novel_var[c] + 1.0 / ob.noise_var)
             self.last_t[c] = max(self.last_t[c], m.t)
             self.count[c] += 1
             if m.mode == SURVEY:

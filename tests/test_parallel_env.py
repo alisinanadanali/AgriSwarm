@@ -27,6 +27,12 @@ def act(a, b, call_a=0, call_b=0):
     return {A: np.array([a, call_a]), B: np.array([b, call_b])}
 
 
+def go(env, a, b, call_a=0, call_b=0):
+    """Bir adım; None: çekim yapmadan üs ile bir altı arasında oyalan."""
+    idle = [S if d.pos[0] == 0 else Action.NORTH for d in env.flight.drones]
+    return env.step(act(idle[0] if a is None else a, idle[1] if b is None else b, call_a, call_b))
+
+
 def drain(env, *drones):
     """Bataryayı yalnız dönüşe yetecek kadar bırak; dönüş böylece açılır."""
     for i in drones:
@@ -60,7 +66,7 @@ def fly_home(env):
             acts.append(R if a is None else a)
             if a in (SV, IN):
                 plans[i] = plans[i][1:]
-        out.append(env.step(act(*acts)))
+        out.append(go(env, *acts))
     return out
 
 
@@ -108,11 +114,11 @@ def test_same_seed_and_actions_replay_exactly():
 def test_episode_ends_for_both_when_the_last_drone_lands():
     env = make()
     drain(env, 0)
-    _, _, term, trunc, _ = env.step(act(R, S))
+    _, _, term, trunc, _ = go(env, R, S)
     assert env.flight.drones[0].status == LANDED and env.agents == [A, B]
     assert term == {A: False, B: False}
     battery = env.flight.drones[0].battery
-    obs, rew, *_ = env.step(act(R, SV))
+    obs, rew, *_ = go(env, R, SV)
     gain, cfg = np.add(env.last_step.gain, env.last_step.info_gain), env.reward
     assert env.last_step.energy == (0, 1)
     assert rew[A] == pytest.approx(cfg.alpha * sum(gain) + cfg.beta * gain[0])  # inen drone payını alır
@@ -121,11 +127,11 @@ def test_episode_ends_for_both_when_the_last_drone_lands():
     assert env.flight.drones[0].battery == battery
     drain(env, 1)
     while env.agents:
-        _, _, term, trunc, _ = env.step(act(R, R))
+        _, _, term, trunc, _ = go(env, R, R)
         assert trunc == {A: False, B: False}
     assert term == {A: True, B: True} and env.flight.done
     with pytest.raises(ValueError):
-        env.step(act(R, R))
+        go(env, R, R)
 
 
 def test_random_flights_end_within_the_battery():
@@ -156,11 +162,12 @@ def test_home_flight_covers_everything_and_returns(name, steps):
 def test_invalid_actions_are_rejected_without_changing_the_flight():
     env = make()
     bad = [
-        act(Action.NORTH, WT),  # grid dışı
-        act(Action.EAST, WT),  # diğerinin üssü
-        act(WT, WT, call_a=1),  # henüz ölçüm yok
-        act(9, WT),
-        {A: np.array([WT, 0])},  # eksik drone
+        act(Action.NORTH, S),  # grid dışı
+        act(Action.EAST, S),  # diğerinin üssü
+        act(S, S, call_a=1),  # henüz ölçüm yok
+        act(WT, S),  # kendi isteğiyle bekleyemez
+        act(9, S),
+        {A: np.array([S, 0])},  # eksik drone
     ]
     for a in bad:
         with pytest.raises(ValueError):
@@ -170,10 +177,9 @@ def test_invalid_actions_are_rejected_without_changing_the_flight():
 
 def test_masks_ignore_the_other_drone_and_conflict_is_resolved_in_step():
     env = make()
-    env.step(act(S, S))
-    obs, *_ = env.step(act(WT, WT))
+    obs, *_ = go(env, S, S)
     assert obs[B]["action_mask"][0][Action.WEST] == 1  # A orada durduğu halde açık
-    env.step(act(WT, Action.WEST))
+    go(env, IN, Action.WEST)
     assert env.last_step.blocked == (1,)
     assert env.flight.drones[1].pos == (1, 8)
 
@@ -185,7 +191,7 @@ def until_call(env):
     """A sınır boyunca aşağı inip çeker; çağrı açılınca durur."""
     for _ in range(4):
         for a in (S, SV):
-            obs, *_ = env.step(act(a, WT))
+            obs, *_ = go(env, a, None)
             if obs[A]["action_mask"][1][1]:
                 return obs
     raise AssertionError("çağrı hiç açılmadı")
@@ -195,25 +201,24 @@ def test_call_costs_nothing_and_arrives_next_step():
     env = make()
     until_call(env)
     want, battery = env.call_candidate(0), env.flight.drones[0].battery
-    obs, *_ = env.step(act(WT, WT, call_a=1))
-    assert env.flight.drones[0].battery == battery - 1  # yalnız WAIT
+    obs, *_ = go(env, None, None, call_a=1)
+    assert env.flight.drones[0].battery == battery - 1  # yalnız hareket
     got = env.info.views[1].call(env.flight.t)
     assert got.event == want.id and env.last_step.calls == (got, None)
     assert obs[A]["action_mask"][1].tolist() == [1, 0]  # aynı çekim için ikinci çağrı yok
-    env.step(act(SV, WT))
 
 
 @pytest.mark.parametrize("sign", [1, -1])
 def test_unusual_change_in_either_direction_can_be_called(sign):
     env = make()
-    env.step(act(S, WT))
+    go(env, S, None)
     env._season.truth = env._season.truth.copy()
     env._season.truth[1, 6] += sign * 5.0  # abartılı sapma: yön ve yer kesin
-    env.step(act(SV, WT))
+    go(env, SV, None)
     k, p = env.call_candidate(0), env.info.views[0].belief.event_prob
     assert p[k.id.y, k.id.x] == max(p[i.id.y, i.id.x] for i in env._last_shot[0])
     assert np.sign(env.info.views[0].belief.w_mean[1, 6]) == sign and p[1, 6] > 0.99
-    env.step(act(WT, WT, call_a=1))
+    go(env, None, None, call_a=1)
     assert env.info.views[1].call(env.flight.t).event_prob > 0.99
 
 
@@ -224,7 +229,7 @@ def test_return_is_closed_until_own_zone_is_scanned():
     env = make()
     assert all(env.action_mask(i)[0][R] == 0 for i in (0, 1))
     with pytest.raises(ValueError):
-        env.step(act(R, WT))
+        go(env, R, None)
     env.info.views[0].belief.direct.covered[:, :7] = True
     assert env.action_mask(0)[0][R] == 0  # bir sütun eksik
     env.info.views[0].reported[:, 7] = True  # kalanı diğer drone bildirdi
@@ -234,19 +239,43 @@ def test_return_is_closed_until_own_zone_is_scanned():
 
 def test_return_opens_when_the_battery_only_allows_it():
     env = make()
-    env.step(act(S, S))
+    go(env, S, S)
     drain(env, 0)
     assert np.flatnonzero(env.action_mask(0)[0]).tolist() == [R]
-    env.flight.drones[0].battery += 1
-    assert env.action_mask(0)[0][R] == 0 and env.action_mask(0)[0][WT] == 1
+    env.flight.drones[0].battery += 1  # bulunduğu yeri tarayabilir
+    assert env.action_mask(0)[0][R] == 0 and env.action_mask(0)[0][SV] == 1
+    go(env, SV, None)
+    assert env.action_mask(0)[0][R] == 1
+
+
+def test_survey_needs_an_unscanned_cell_but_inspection_does_not():
+    env = make()
+    go(env, S, S)
+    assert env.action_mask(0)[0][SV] == 1
+    go(env, SV, None)
+    move = env.action_mask(0)[0]
+    assert move[SV] == 0 and move[IN] == 1  # A (1, 7): hepsi tarandı
+    go(env, Action.SOUTH, None)
+    assert env.action_mask(0)[0][SV] == 1  # (2, 7): satır 3 yeni
+    env.info.views[0].reported[3] = True  # diğer drone bildirdi
+    assert env.action_mask(0)[0][SV] == 0
+
+
+def test_waiting_is_never_offered_and_some_action_always_is():
+    env = AgriSwarmEnv(RAWS["debug"])
+    obs, _ = env.reset(seed=5)
+    rng = np.random.default_rng(5)
+    while env.agents:
+        assert all(o["action_mask"][0][WT] == 0 and o["action_mask"][0].any() for o in obs.values())
+        obs, *_ = env.step(sample(rng, obs))
 
 
 def test_a_drone_may_still_spend_its_battery_in_the_other_zone():
     env = make()
-    env.step(act(S, S))
-    env.step(act(WT, S))
+    go(env, S, S)
+    go(env, None, S)
     for a in (Action.WEST, SV):
-        env.step(act(WT, a))
+        go(env, None, a)
     assert env.flight.drones[1].pos == (2, 7)
 
 
@@ -262,11 +291,11 @@ def test_new_field_starts_after_full_past_flights():
 
 def test_reset_without_seed_continues_the_same_field():
     env = make()
-    env.step(act(S, S))
-    env.step(act(SV, WT))  # A: satır 0-2, sütun 6-8
+    go(env, S, S)
+    go(env, SV, None)  # A: satır 0-2, sütun 6-8
     drain(env, 0, 1)
     while env.agents:
-        env.step(act(R, R))
+        go(env, R, R)
     before, seen = env._season.flight, env.info.central
     obs, _ = env.reset()
     assert env._season.flight == before + 1 and env.flight.t == 0
@@ -285,7 +314,7 @@ def test_reset_rules():
     first, _ = env.reset(seed=1)
     again, _ = env.reset()  # uçulmadıysa aynı uçuş
     assert same(first, again)
-    obs, *_ = env.step(act(S, S))
+    obs, *_ = go(env, S, S)
     with pytest.raises(ValueError):
         env.reset()  # yarım uçuş
     restarted, _ = env.reset(seed=1)
@@ -300,9 +329,9 @@ def test_reset_rules():
 def test_hidden_field_does_not_reach_actor_inputs_before_measurement():
     env, twin = make(), make()
     twin._season.truth = 1.0 - twin._season.truth
-    a = [env.step(act(S, S)), twin.step(act(S, S))]
+    a = [go(env, S, S), go(twin, S, S)]
     assert same(a[0][0], a[1][0]) and a[0][1:] == a[1][1:]
     assert same(env.state(), twin.state())
-    a = [env.step(act(SV, WT)), twin.step(act(SV, WT))]  # yalnız A ölçer
+    a = [go(env, SV, None), go(twin, SV, None)]  # yalnız A ölçer
     assert not same(a[0][0][A], a[1][0][A])
     assert same(a[0][0][B], a[1][0][B])

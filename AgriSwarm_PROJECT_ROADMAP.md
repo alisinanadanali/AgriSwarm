@@ -99,11 +99,11 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Uçuş | Ayrık hareket + ölçüm; eşzamanlı karar; bir episode = bir uçuş | Onaylı (D-017, D-018, D-020) | T03a |
 | Enerji / zaman | Batarya = temel uçuş; yalnız dönüş zorunlu; Inspection 2 adım / 3 enerji | Onaylı (D-018) | T03a |
 | Çakışma | Çalışma irtifasında aynı hücre yasak; dönüş ayrı irtifada | Onaylı (D-019) | T03a |
-| Uçuş zinciri | Sonu olmayan dizi; rota eksiğin en yoğun olduğu yerden başlar | Onaylı (D-020–D-022) | T03b |
+| Uçuş zinciri | Sonu olmayan dizi; rota eksiğin en yoğun olduğu yerden başlar, yönünü seçer | Onaylı (D-020–D-022, D-037) | T03b |
 | Bilgi | Yerel belief; konum, durum ve "taradım" yayını; süreli çağrı; ham ölçüm paylaşılmaz | Onaylı (D-023–D-025) | T04 |
 | Olay tanımı | `\|s_d − s_(d−1)\| > 0,2`, iki yönde; etiket ödülde ve değerlendirmede, aktör görmez | Onaylı (D-029, D-030, D-032) | T06 |
 | Ödül | Gerçek hata maliyetindeki azalma + 0,1 × belirsizlik azalması: `α G + β G_i − λ E_i`; 0,5 / 0,5 / 0,01 | Onaylı (D-030, D-031, D-033) | T06 |
-| Erken dönüş | Kendi bölgesi taranınca veya batarya yalnız dönüşe yetince açılır | Onaylı (D-034) | T06 |
+| Eylem kısıtları | Erken dönüş, isteğe bağlı bekleme ve taranmış yere tekrar Survey kapalı | Onaylı (D-034, D-035, D-036) | T06/T07 |
 | Öğrenme | Ayrı actor, merkezi ve ayrı getirili critic ile PPO | Öneri | T10 |
 | Görselleştirme | Önce Matplotlib/animasyon; web arayüzü sonra | Kısmen (D-001) | T08/T16 |
 
@@ -146,7 +146,7 @@ L(p) = \min(C_{FN}\, p,\; C_{FP}\,(1-p))
 r_i(t) = \alpha\, G(t) + \beta\, G_i(t) - \lambda\, E_i(t)
 ```
 
-- `G`: ortak tahmin haritasının verdiği alarmların **gerçek** hata maliyetindeki önce − sonra farkı (D-030): kaçırılan olay hücresi `C_FN`, yanlış alarm `C_FP`. Buna `0,1 ×` belirsizlik azalması (varyansın başlangıca oranı) eklenir (D-033); olay çıkmayan yerde de tarama değerlidir. Alarm, `L(p)`'yi en küçük yapan karardır (`p > C_FP / (C_FN + C_FP)`). `G_i`: aynı farkın `i`'nin bölgesindeki kısmı, katkıyı hangi drone yaparsa yapsın. `E_i`: kendi hareket, ölçüm, bekleme ve mod değiştirme maliyeti.
+- `G`: ortak tahmin haritasının verdiği alarmların **gerçek** hata maliyetindeki önce − sonra farkı (D-030): kaçırılan olay hücresi `C_FN`, yanlış alarm `C_FP`. Buna `0,1 ×` belirsizlik azalması (varyansın başlangıca oranı) eklenir (D-033); yalnız hücrenin ilk Survey'i ve Inspection'lar sayılır (D-036); olay çıkmayan yerde de tarama değerlidir. Alarm, `L(p)`'yi en küçük yapan karardır (`p > C_FP / (C_FN + C_FP)`). `G_i`: aynı farkın `i`'nin bölgesindeki kısmı, katkıyı hangi drone yaparsa yapsın. `E_i`: kendi hareket, ölçüm, bekleme ve mod değiştirme maliyeti.
 - `G = G_A + G_B` olduğundan bir hücredeki kazanç bölge sahibi için `α + β`, diğeri için `α` ile ağırlıklanır. Bu kasıtlı bir teşvik tasarımıdır, bilginin iki kez üretilmesi değildir. `G` ile `G_i` aynı birimde tutulur, ayrı ayrı normalize edilmez.
 - Aynı adımdaki iki drone'un ölçümleri önce birleştirilir, ortak kazanç **bir kez** hesaplanır.
 - Beklenen kazanç negatif olmaz, fakat **gerçekleşen** fark negatif olabilir (ölçüm belirsizliği artıran yönde sonuçlanabilir). Tek yönlü kırpma yapılmaz.
@@ -336,11 +336,12 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **İnceleme:** S1–S3'te bileşenler, ΔU_A/ΔU_B ayrışması ve ΔW.
 - **Durum:** Onaylandı (D-029–D-034).
 
-#### [ ] T07 — Random, sabit şerit ve varyans odaklı baseline'lar
-- **Sor:** Şerit yönü ve başlangıcı (T03a'daki temel uçuş ile aynı mı)? Baseline'lar hangi izinli bilgileri kullansın?
+#### [x] T07 — Random, sabit şerit ve varyans odaklı baseline'lar
+- **Kararlar:** D-035 (WAIT), D-036 (tekrar tarama), D-037 (rota yönü), D-038 (baseline'lar).
 - **Kod:** Maskeli random, sabit şerit (temel uçuş) ve bataryayı en yüksek varyansa yönelten politika. Hepsi aynı batarya ve dönüş kısıtına tabidir.
 - **Doğrula:** Aynı seed/config; yasak eylemler engellenir; episode hatasız biter; tam kapsama ve dönüş gerçekleşen hücrelerle kaydedilir.
 - **İnceleme:** Rota, kapsama ve enerji karşılaştırması. Bu henüz MARL sonucu değildir.
+- **Durum:** Onaylandı (D-035–D-038).
 
 #### [ ] T08 — İzlenebilir görev animasyonu (ilk demo)
 - **Sor:** Önce terminal/Matplotlib animasyonu mu, HTML replay mi? Hangi bilgi katmanları gösterilsin?
@@ -563,7 +564,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034 ile kapandı. İlk eksik görev **T07**'dir; yalnız §4'teki T07 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038 ile kapandı. İlk eksik görev **T08**'dir; yalnız §4'teki T08 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 

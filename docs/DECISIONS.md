@@ -137,7 +137,7 @@
 - Etkilenen config/dosya: `src/agriswarm/env/drone.py`, `src/agriswarm/env/scenario.py` (`strip_route`, `mirrored`)
 - Geçerlilik / yeniden gözden geçirme koşulu: Geçmiş kayıtlar aynalanmamış rotayı kullanmayı sürdürür; tam biten rotada taranan hücreler aynıdır. Uygulama ayrıntısı: diğer drone'un üs hücresine girilmez.
 
-### D-018 | 2026-12-28 | T03a
+### D-018 | 2026-12-28 | T03a — **isteğe bağlı WAIT D-035 ile kalktı**
 - Karar: Maliyetler ve batarya
 - Kullanıcının seçimi: Hareket, Survey ve Wait 1 adım / 1 enerji; Inspection 2 adım / 3 enerji. Batarya temel uçuşun enerjisine eşittir (deney 1138, debug 54). Rezerv ve serbest ek bütçe yoktur
 - Alternatif: %5 rezerv ve %15 ek bütçe
@@ -161,7 +161,7 @@
 - Etkilenen config/dosya: `configs/*.yaml` (`past_route_complete_prob: 1.0`), `AgriSwarm_PROJECT_ROADMAP.md` 0.3
 - Geçerlilik / yeniden gözden geçirme koşulu: Tek uçuşluk öğrenmede eksik bırakmanın bedeli yalnız bakılmayan hücrelerde kalan riskle görünür (T06).
 
-### D-021 | 2026-12-28 | T03b
+### D-021 | 2026-12-28 | T03b — **yön kısıtı D-037 ile kalktı**
 - Karar: Telafi rotası
 - Kullanıcının seçimi: Rota eksikliğin en yoğun olduğu noktadan başlar; yalnız başlangıç noktası değişir, şerit sırası ve yönü aynı kalır, sona gelince başa sarar
 - Alternatif: Eksik altta kaldığında rotayı ters yönde uçmak (ek enerji 0); denenmedi
@@ -257,7 +257,7 @@
 - Etkilenen config/dosya: `src/agriswarm/env/reward.py`, `src/agriswarm/env/change.py` (`prob_change_beyond`), `src/agriswarm/env/parallel_env.py`, `src/agriswarm/env/observation.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: Tam taramada kötüleşme hücrelerinin %97'si, iyileşme hücrelerinin yalnız %39'u yakalanır; nedeni incelenmedi. Yanlış alarm uçuş başına 80'den 93 hücreye çıkar. Uygulama ayrıntıları: çağrı seçeneği her yeni çekimden sonra açılır; kaba özetteki `max_w_mean` katmanı `max_abs_w` oldu (D-025).
 
-### D-033 | 2026-12-28 | T06
+### D-033 | 2026-12-28 | T06 — **D-036 ile düzeltildi: tekrar Survey bilgi değeri getirmez**
 - Karar: Bilgi toplamanın değeri
 - Kullanıcının seçimi: Ödüle, haritadaki belirsizlik azalması (hücre varyansının başlangıca oranı) 0,1 ağırlıkla eklenir
 - Alternatif: Taranan her yeni hücreye sabit puan
@@ -265,10 +265,42 @@
 - Etkilenen config/dosya: `configs/*.yaml` (`info_weight`), `src/agriswarm/env/reward.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: Olağan gelişimde ortalama hâlâ eksidir (−32), çünkü yanlış alarmlar yoğundur. `W` bilgi değerini içermez.
 
-### D-034 | 2026-12-28 | T06
+### D-034 | 2026-12-28 | T06 — **açılma koşulu D-035'te netleştirildi**
 - Karar: Erken dönüş
 - Kullanıcının seçimi: RETURN, drone'un kendi bölgesi bildiği kadarıyla tamamen taranınca veya batarya yalnız dönüşe yetince açılır
 - Alternatif: Dönüşü serbest bırakıp yalnız ödülle caydırmak
 - Gerekçe: Erken dönmek hiçbir koşulda anlamlı değildir. Bataryayı yardıma harcayıp kendi bölgesinde yer bırakmak serbest kalır; araştırılan karar budur.
 - Etkilenen config/dosya: `src/agriswarm/env/parallel_env.py` (`action_mask`)
 - Geçerlilik / yeniden gözden geçirme koşulu: Kural ortamdadır; `Flight` fiziksel olarak dönüşü hep kabul eder, `follow` da dönüş önerebilir. T07 politikaları maskeye uymalıdır.
+
+### D-035 | 2026-12-28 | T07
+- Karar: WAIT ve dönüşün açılması
+- Kullanıcının seçimi: İsteğe bağlı bekleme kalkar. Yalnız çakışmada zorunlu bekleme olur ve 1 enerji harcar; batarya 1138 kalır
+- Alternatif: Yarı enerjiyle bekleme; bedava bekleme (süre sınırı gerektirir)
+- Gerekçe: WAIT, Survey kadar enerji harcayıp hiçbir şey getirmiyordu (kullanıcının tespiti).
+- Etkilenen config/dosya: `src/agriswarm/env/parallel_env.py` (`action_mask`)
+- Geçerlilik / yeniden gözden geçirme koşulu: `Action.WAIT` numarası durur ama maskesi hep kapalıdır; `Flight` fiziksel olarak kabul eder. **Uygulama yorumu:** WAIT olmayınca birkaç birim enerjisi artan drone boşuna dolaşmak zorunda kalırdı; bu yüzden RETURN, kendi bölgesinde bataryanın yettiği yeni bir Survey kalmayınca açılır (D-034'ün "batarya yalnız dönüşe yetince" koşulunun genişletilmesi).
+
+### D-036 | 2026-12-28 | T07
+- Karar: Tekrar tarama
+- Kullanıcının seçimi: Tekrar bakmak yalnız Inspection ile, yeni bilgi getirdiğinde anlamlıdır
+- Alternatif: Bilgi ağırlığını düşürmek
+- Gerekçe: D-033'ün ödülü tekrar taramayı özendiriyordu: 120 uçuşta her yeri iki kez tarayıp tarlanın %80'inde kalmak takıma 284, tam tarama 259 puan veriyordu.
+- Etkilenen config/dosya: `src/agriswarm/env/parallel_env.py`, `src/agriswarm/env/belief.py` (`novel_var`), `src/agriswarm/env/reward.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Uygulama: ayak izinde drone'un taranmamış bildiği yer yoksa Survey kapalıdır; bilgi değeri hücrenin ilk Survey'i ve Inspection'lar için sayılır. Kısmen örtüşen Survey haritayı yine kesinleştirir. Kontrol (80 uçuş): her çekimin yanında Inspection yapmak tarlanın %56'sında kalır ve tam taramadan 73 ± 28 puan az kazandırır.
+
+### D-037 | 2026-12-28 | T07 (D-021'in yön kısıtının yerine)
+- Karar: Rota yönü
+- Kullanıcının seçimi: Drone ileri ve geri yönü karşılaştırır, geride en az eksik bırakanı seçer; eşitlikte ileri
+- Alternatif: Yalnız ileri yön
+- Gerekçe: Tek yardımın 186 hücrelik eksiği 15 uçuş yerine sonraki uçuşta kapanır; her uçuşta yardımda ortalama eksik 433'ten 191 hücreye iner (40 uçuş).
+- Etkilenen config/dosya: `src/agriswarm/env/drone.py` (`gap_first_route`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Eksik, `missed + 1` ile ağırlıklanır. T03b betiği (`plot_season.py`) eski kuralı göstermeyi sürdürür.
+
+### D-038 | 2026-12-28 | T07
+- Karar: Baseline politikaları
+- Kullanıcının seçimi: Ana karşılaştırma varyans odaklı politika (tekrar taramaz, kendi bölgesinde kalır); random yalnız alt sınır; sabit şerit temel uçuş. Hiçbiri çağrı yapmaz veya yardıma gitmez (Ç0)
+- Alternatif: Varyans politikasının tekrar taramaya izin vermesi (denemede tarlanın %49'unu taradı)
+- Gerekçe: Yardımın etkisi ayrı ölçülebilir.
+- Etkilenen config/dosya: `src/agriswarm/policies/baselines.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Varyans politikası doğrudan ölçüm varyansını kullanır; bu değere bağlı olmadığından sürprize tepki vermez. Adayları temel uçuşun çekim noktalarıdır.

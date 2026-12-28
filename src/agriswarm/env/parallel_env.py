@@ -7,8 +7,11 @@ adımı enerji harcadığından batarya uçuşu bitirir (D-018), ``truncations``
     reset(seed=s)   yeni tarla: ``n_past`` tam geçmiş uçuş, sonra oyun
     reset()         aynı tarlanın bir sonraki uçuşu; tahmin ve eksikler taşınır
 
-Erken dönüş kapalıdır: RETURN, drone'un kendi bölgesi bildiği kadarıyla tamamen taranınca veya
-batarya yalnız dönüşe yetince açılır. Drone bataryasını yine de yardıma harcayabilir.
+Uçuş eylemlerinin fiziksel sınırları ``Flight``'tadır; bu ortam ayrıca şunları kapatır:
+    WAIT     hiç seçilemez; yalnız çakışmada zorunlu bekleme olur (1 enerji)
+    SURVEY   ayak izinde drone'un taranmamış bildiği yer yoksa; tekrar bakmak Inspection işidir
+    RETURN   kendi bölgesinde bataryanın yettiği yeni bir çekim varken (erken dönüş)
+Drone bataryasını yine de yardıma harcayabilir.
 
 Eylem: [uçuş eylemi (Action), çağrı (0/1)]. Çağrı enerji ve adım harcamaz.
 
@@ -24,7 +27,7 @@ from pettingzoo import ParallelEnv
 
 from agriswarm.env.belief import BeliefConfig
 from agriswarm.env.change import ChangeConfig, Innovation
-from agriswarm.env.drone import LANDED, Action, DroneConfig, Flight, home_tasks
+from agriswarm.env.drone import LANDED, Action, Drone, DroneConfig, Flight, home_tasks
 from agriswarm.env.field import FieldConfig
 from agriswarm.env.forecast import FlightMemory
 from agriswarm.env.observation import (
@@ -195,14 +198,33 @@ class AgriSwarmEnv(ParallelEnv):
 
     def action_mask(self, drone: int) -> tuple[np.ndarray, np.ndarray]:
         """(uçuş eylemi, çağrı) maskeleri. Diğer drone'un konumunu kullanmaz."""
-        landed = self.flight.drones[drone].status == LANDED
+        d = self.flight.drones[drone]
+        landed = d.status == LANDED
+        allowed = {Action.RETURN} if landed else set(self.flight.valid_actions(drone))
+        if len(allowed) > 1:  # Inspection sürmüyor, dönüş başlamadı
+            new = ~self.info.views[drone].scanned
+            allowed.discard(Action.WAIT)
+            if not self._shot_sees(new)[d.pos]:
+                allowed.discard(Action.SURVEY)
+            if len(allowed) > 1 and self._can_reach(d, self._shot_sees(new & (self.info.zones == drone))):
+                allowed.discard(Action.RETURN)
         move = np.zeros(len(Action), dtype=np.int8)
-        move[[Action.RETURN] if landed else self.flight.valid_actions(drone)] = 1
-        own_done = self.info.views[drone].scanned[self.info.zones == drone].all()
-        if move.sum() > 1 and not own_done:
-            move[Action.RETURN] = 0
+        move[list(allowed)] = 1
         can_call = not landed and self.call_candidate(drone) is not None
         return move, np.array([1, can_call], dtype=np.int8)
+
+    def _shot_sees(self, cells: np.ndarray) -> np.ndarray:
+        """Survey merkezi başına: ayak izinde ``cells``'ten en az biri var mı?"""
+        r = self.sensor.footprint[SURVEY] // 2
+        h, w = cells.shape
+        padded = np.pad(cells, r)
+        return np.any([padded[i : i + h, j : j + w] for i in range(2 * r + 1) for j in range(2 * r + 1)], axis=0)
+
+    def _can_reach(self, d: Drone, centers: np.ndarray) -> bool:
+        """Batarya, merkezlerden birine gidip Survey yapıp dönmeye yetiyor mu?"""
+        y, x = np.nonzero(centers)
+        steps = abs(y - d.pos[0]) + abs(x - d.pos[1]) + abs(y - d.base[0]) + abs(x - d.base[1])
+        return bool(len(y)) and self.drone.move * int(steps.min()) + self.drone.survey <= d.battery
 
     def _observe(self) -> dict:
         return {

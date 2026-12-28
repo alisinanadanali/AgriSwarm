@@ -6,7 +6,7 @@
 adaptif tarama kararlarını öğrenmesini general-sum stokastik oyun olarak modelleyen bir MARL
 (CTDE, MAPPO varyantı) projesi.
 
-> **Durum:** T06 — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, PettingZoo ortamı ve general-sum ödül. Henüz politika veya eğitim kodu yoktur;
+> **Durum:** T07 — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, PettingZoo ortamı, general-sum ödül ve öğrenmesiz üç baseline. Henüz öğrenen politika veya eğitim kodu yoktur;
 > herhangi bir sonuç iddiası bulunmaz. Ortam ve sensörler sentetiktir.
 
 Plan ve çalışma protokolü: [`AgriSwarm_PROJECT_ROADMAP.md`](AgriSwarm_PROJECT_ROADMAP.md) ·
@@ -90,5 +90,14 @@ PNG `outputs/` altına yazılır (git dışı). Harita simülatörün gizli ger�
 ```
 
 Ana ödül gizli gerçeği kullanır; bu yüzden yalnız simülasyonda hesaplanabilir ve drone'ların girdisine girmez.
+
+## Baseline karşılaştırması (T07)
+
+```powershell
+$env:OPENBLAS_NUM_THREADS = 1
+.venv\Scripts\python.exe scripts\compare_baselines.py --config configs\experiment.yaml --fields 4 --flights 2
+```
+
+Yaklaşık 1–2 dakika sürer.
 
 Diğer komutlar (`evaluate`, `train`, `visualization`) ilgili görevlerde uygulanıp doğrulandıkça buraya eklenecek.

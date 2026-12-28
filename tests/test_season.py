@@ -8,7 +8,17 @@ import pytest
 
 from agriswarm.config import load_config
 from agriswarm.env.belief import BeliefConfig
-from agriswarm.env.drone import DroneConfig, Flight, Task, follow, home_tasks, start_at_gap
+from agriswarm.env.drone import (
+    DroneConfig,
+    Flight,
+    Task,
+    bases,
+    flight_energy,
+    follow,
+    gap_first_route,
+    home_tasks,
+    start_at_gap,
+)
 from agriswarm.env.field import FieldConfig, generate_field
 from agriswarm.env.forecast import FlightMemory, filter_forecast
 from agriswarm.env.scenario import KINDS, ONSET, PERSISTENT, RECOVERY, History, ScenarioConfig, Season
@@ -204,3 +214,22 @@ def test_every_missed_cell_is_scanned_next_flight(name):
         totals.append(int(missed.sum()))
     assert totals[0] == 0 and totals[1] > 0 and totals[-1] == 0
     assert (missed[:, : w // 2] == 0).all()
+
+
+# --- yön seçimi (T07) ---
+
+
+def test_route_direction_follows_the_gap():
+    h, w = 60, 80
+    for i in (0, 1):
+        tasks, base = home_tasks(h, w, i, 3), bases(w)[i]
+        cap = flight_energy(base, tasks, DC)
+        route = lambda m: gap_first_route(tasks, m, base, cap, DC, 3)  # noqa: E731
+        missed = np.zeros((h, w), dtype=int)
+        assert route(missed) == tasks  # eksik yoksa temel uçuş
+        missed[54:, i * 40 : (i + 1) * 40] = 1  # rotanın sonu
+        r = route(missed)
+        assert r == tasks[::-1] and flight_energy(base, r, DC) == cap  # tam tur, ek enerji yok
+        missed[:] = 0
+        missed[:6, i * 40 : (i + 1) * 40] = 1
+        assert route(missed) == tasks

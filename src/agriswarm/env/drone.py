@@ -116,6 +116,35 @@ def start_at_gap(tasks: Sequence[Task], value: np.ndarray, footprint: int) -> li
     return [*tasks[k:], *tasks[:k]]
 
 
+def gap_first_route(
+    tasks: Sequence[Task], missed: np.ndarray, base: tuple[int, int], battery: int, cfg: DroneConfig, footprint: int
+) -> list[Task]:
+    """Eksikten başlayan rota; yön serbesttir (D-021'in yerine).
+
+    İleri ve geri yönden, batarya bitince geride en az ``missed + 1`` toplamı bırakanı seçer.
+    Eşitlikte ileri yön kalır.
+    """
+
+    def left(route: list[Task]) -> float:
+        value, pos, used = np.zeros(missed.shape), base, 0
+        for t in route:
+            value[_footprint(t, footprint)] = missed[_footprint(t, footprint)] + 1.0
+        for t in route:
+            used += cfg.move * distance(pos, (t.y, t.x)) + cfg.survey
+            if used + cfg.move * distance((t.y, t.x), base) > battery:
+                break
+            value[_footprint(t, footprint)] = 0
+            pos = (t.y, t.x)
+        return value.sum()
+
+    return min((start_at_gap(r, missed, footprint) for r in (tasks, tasks[::-1])), key=left)
+
+
+def _footprint(t: Task, footprint: int) -> tuple[slice, slice]:
+    r = footprint // 2
+    return np.s_[max(t.y - r, 0) : t.y + r + 1, max(t.x - r, 0) : t.x + r + 1]
+
+
 def flight_energy(base: tuple[int, int], tasks: Sequence[Task], cfg: DroneConfig) -> int:
     """Üsten çıkıp çekimleri sırayla yapıp dönmenin enerjisi (engellenme yok)."""
     stops = [base, *((t.y, t.x) for t in tasks), base]
@@ -234,6 +263,15 @@ def _shift(pos: tuple[int, int], a: Action) -> tuple[int, int]:
     return pos[0] + dy, pos[1] + dx
 
 
+def steer(pos: tuple[int, int], task: Task) -> Action:
+    """Çekime doğru bir adım (önce yatay); oradaysa çekim."""
+    if pos[1] != task.x:
+        return Action.EAST if task.x > pos[1] else Action.WEST
+    if pos[0] != task.y:
+        return Action.SOUTH if task.y > pos[0] else Action.NORTH
+    return SHOT_ACTION[task.mode]
+
+
 def follow(flight: Flight, drone: int, tasks: Sequence[Task]) -> Action | None:
     """Sabit planı izle: sıradaki çekime git ve çek. Plan bitince veya enerji yetmeyince dön."""
     valid = flight.valid_actions(drone)
@@ -241,11 +279,5 @@ def follow(flight: Flight, drone: int, tasks: Sequence[Task]) -> Action | None:
         return valid[0] if valid else None
     if not tasks:
         return Action.RETURN
-    (y, x), task = flight.drones[drone].pos, tasks[0]
-    if x != task.x:
-        a = Action.EAST if task.x > x else Action.WEST
-    elif y != task.y:
-        a = Action.SOUTH if task.y > y else Action.NORTH
-    else:
-        a = SHOT_ACTION[task.mode]
+    a = steer(flight.drones[drone].pos, tasks[0])
     return a if a in valid else Action.RETURN

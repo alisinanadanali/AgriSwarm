@@ -148,3 +148,23 @@
 - Açık sorunlar: (1) Ödül hâlâ olaylı ve sakin uçuş arasında çok oynar; olağan gelişimde ortalama eksidir. İyileşmeler az yakalanır (%39), nedeni incelenmedi. (2) Yanlış alarmların kaynağı (eğilim terimi yok, D-013; olay karışımı) düzeltilmedi. (3) T03b'nin "yakalama oranları ölçülmedi" maddesi bu ölçümle kapandı; ölçüm yalnız tam taranmış uçuşlardadır.
 - Sıradaki görev: T07 — Random, sabit şerit ve varyans odaklı baseline'lar
 - Kullanıcı onayı: Onaylandı (2026-12-28), commit + push
+
+## T07 — Random, sabit şerit ve varyans odaklı baseline'lar
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-035, D-036, D-037, D-038
+- Değiştirilen dosyalar: `src/agriswarm/policies/` (yeni), `src/agriswarm/env/parallel_env.py`, `src/agriswarm/env/reward.py`, `src/agriswarm/env/belief.py`, `src/agriswarm/env/drone.py`, `tests/test_baselines.py` (yeni), `tests/test_parallel_env.py`, `tests/test_reward.py`, `tests/test_season.py`, `scripts/compare_baselines.py` (yeni), `AgriSwarm_PROJECT_ROADMAP.md`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Çalıştırılan komutlar:
+  - `.venv/Scripts/python.exe -m pytest -q <dosya>` (on bir test dosyası paralel, `OPENBLAS_NUM_THREADS=1`)
+  - `.venv/Scripts/python.exe scripts/compare_baselines.py --config configs/experiment.yaml --fields 4 --flights 2 --workers 5`
+- Test sonucu (gerçek): 332 passed. İsteğe bağlı bekleyen T05 testleri yeni kurala göre değiştirildi.
+- Örnek çıktı (experiment, seed 100000–100003, 4 tarla × 2 uçuş, uçuş başına ortalama):
+
+| Politika | Taranan | Karar | Bilgi | Ödül A / B | Kaçan olay (13,6 içinden) | Yanlış alarm |
+|---|---:|---:|---:|---:|---:|---:|
+| random | %10,2 | 32,8 | 22,3 | 28,1 / 31,7 | 8,9 | 14,8 |
+| strip | %100 | 6,0 | 121,9 | 94,1 / 75,0 | 4,0 | 90,2 |
+| variance | %97,2 | −11,4 | 119,1 | 82,3 / 56,5 | 5,4 | 93,9 |
+
+- Açık sorunlar: (1) Örnek küçüktür ve olay azdır; politikaları sıralamak için kullanılmaz (T14). (2) Yanlış alarmlar karar kazancını büyük ölçüde siler. (3) Bir uçuş yaklaşık 5–10 s sürer; sürenin yaklaşık yarısı `ChangeBelief` güncellemesidir (T14 bütçesi). (4) `RETURN` ve `WAIT` kuralları ortamdadır, `follow` bunları bilmez.
+- Sıradaki görev: T08 — İzlenebilir görev animasyonu (ilk demo)
+- Kullanıcı onayı: Onaylandı (2026-12-28), commit + push

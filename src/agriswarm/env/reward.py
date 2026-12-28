@@ -10,6 +10,7 @@ Hücre başına maliyet haritası üç sinyalden biridir:
 
 İlk iki sinyale bilgi terimi eklenir: info_weight * (varyansın başlangıca oranı). Böylece
 olay çıkmayan yerde de tarama değerlidir; uzun süredir bakılmayan yer daha çok kazandırır.
+Bir hücrenin yalnız ilk Survey'i ve Inspection'ları sayılır; tekrar Survey bilgi değeri getirmez.
 
 Kazanç, maliyetin adım öncesi - sonrası farkıdır; negatif olabilir ve kırpılmaz.
     genel toplamlı: r_i = alpha * (G_A + G_B) + beta * G_i - lambda * E_i
@@ -72,12 +73,12 @@ def cost_map(belief: ChangeBelief, event: np.ndarray | None, cfg: RewardConfig) 
 
     ``event`` yalnız ``error_cost`` için kullanılır.
     """
-    uncertainty = belief.direct.var / belief.forecast.P0
     if cfg.signal == VARIANCE:
+        uncertainty = belief.direct.var / belief.forecast.P0
         return np.stack([uncertainty, np.zeros_like(uncertainty)])
     p = belief.prob_change_beyond(cfg.delta)
     decision = model_risk(p, cfg) if cfg.signal == MODEL_RISK else error_cost(p, event, cfg)
-    return np.stack([decision, cfg.info_weight * uncertainty])
+    return np.stack([decision, cfg.info_weight * belief.direct.novel_var / belief.forecast.P0])
 
 
 def zone_sums(values: np.ndarray, zones: np.ndarray) -> np.ndarray:
