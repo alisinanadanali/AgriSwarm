@@ -2,6 +2,7 @@
 
 Bu seed'ler yalnız burada kullanılır; eğitim, doğrulama ve testte kullanılmaz.
 Her tarla uçuş dizisinde (``Season``) dengeye gelene kadar ilerletilir, sonra ölçülür.
+prior_var yalnız bilgi içindir; config'de geniş bir değer kullanılır (D-047).
 Öncül: önceki uçuş tarihindeki (d-1) gizli stresin havuzlanmış ortalama ve varyansı.
 q: ardışık uçuşlar arası değişimin karesel ortalaması / gün.
 Karışım: aynı değişimlere uydurulan sıfır ortalamalı iki Gauss (olağan + seyrek olay);

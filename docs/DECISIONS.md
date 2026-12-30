@@ -74,6 +74,7 @@
 
 ### D-010 | 2026-12-27 | T02a
 - Karar: Geçmişsiz başlangıç öncülü
+- **Varyans kısmı D-047 ile değişti;** ortalama hâlâ buradaki yöntemle hesaplanır.
 - Kullanıcının seçimi: Ayrılmış seed kümesinden (900000–900199) havuzlanmış hücre ortalaması ve varyansı. Deney: 0,1313 / 0,0277; debug: 0,1173 / 0,0229.
 - Alternatif: Elle seçilmiş geniş öncül
 - Gerekçe: Tekrar üretilebilir; değerlendirme haritalarından bilgi taşımaz.
@@ -368,3 +369,35 @@
 - Gerekçe: Girdi küçülür ve eski bölge alışkanlığı öğretilmez.
 - Etkilenen config/dosya: `src/agriswarm/env/observation.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: İki drone iş bölümünü öğrenemezse (T12) yeniden bakılır.
+
+### D-047 | 2026-12-30 | T08c (D-010'un varyans kısmının yerine)
+- Karar: Başlangıç belirsizliği (yanlış alarmların azaltılması)
+- Kullanıcının seçimi: `prior_var = 1,0` (veriden hesaplanan 0,0349 / 0,0354 yerine); ortalama değişmez
+- Alternatif: Düzeltmeyi T09'un hemen öncesine bırakmak (ödül ağırlıkları yeniden ölçülürdü)
+- Gerekçe: Dar öncül, eskiden beri stresli yerleri ortalamaya çekiyordu (tahmin hatası −0,098); model bu yerlerin normal hâlini yeni olay sanıyordu. 64 tam taranmış deney tarlasında yanlış alarm uçuş başına 86'dan 38'e indi, yakalanan olay hücresi %82'den %88'e, 0,9 çağrı eşiğinin isabeti %24'ten %43'e çıktı.
+- Etkilenen config/dosya: `configs/*.yaml` (`belief.prior_var`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Yalnız 1,0 denendi ve yalnız deney ayarında ölçüldü. İyileşmelerin yakalanması hâlâ zayıf (269 hücrenin 146'sı).
+
+### D-048 | 2026-12-30 | T08c
+- Karar: Taranmamış hücre cezası
+- Kullanıcının seçimi: `c_u = 0,05`; `f = min(üst üste atlanan uçuş, 5)`, bu uçuş dahil. Uçuş sonunda bir kez kesilir
+- Alternatif: `c_u = 0,10` (basit inceleme ve yardım kurallarının hepsi tam taramanın 11–38 puan gerisinde kalırdı)
+- Gerekçe: Cezasız ödülde boş yerde inceleme, yaklaşık 770 hücreyi taranmamış bıraktığı hâlde tam taramayla aynı puanı alıyordu; 0,05 ile yaklaşık 38 puan geride kalır.
+- Etkilenen config/dosya: `src/agriswarm/env/reward.py`, `src/agriswarm/env/parallel_env.py`, `configs/*.yaml` (`unscanned_cost`, `max_skips`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Kontrol sinyallerinde de uygulanır; kapatmak için `unscanned_cost: 0`.
+
+### D-049 | 2026-12-30 | T08c
+- Karar: Gerçek olay hücresinde bilgi kazancının ağırlığı
+- Kullanıcının seçimi: 60 kat; `λ = 0,01` kalır
+- Alternatif: 100 kat (olaylı tarlada ortalama 1185 hücreyi boş bırakan 5 hücrelik inceleme de +59 puan alırdı)
+- Gerekçe: Survey olayların çoğunu zaten yakaladığından Inspection karar maliyetini düşürmüyor; onu değerli yapan yalnız bu ağırlıktır. 60 katta isabetli inceleme kazandırır, rastgele inceleme kazandırmaz.
+- Etkilenen config/dosya: `src/agriswarm/env/reward.py`, `configs/*.yaml` (`event_weight`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Ağırlık gizli gerçeği kullanır; yalnız ödülde kalır, `model_risk` kontrolünde uygulanmaz. Olay hücresinin ilk Survey'i de bu ağırlığı alır.
+
+### D-050 | 2026-12-30 | T08c (D-041'in teyidi)
+- Karar: Bedava çağrıların bütün haritayı paylaşmaya dönmesi
+- Kullanıcının seçimi: Şimdilik dokunulmaz; çağrı sayısı sınırsız ve bedavadır, eğitimde kaydedilir
+- Alternatif: Her çağrıya küçük enerji bedeli (faydalı çağrıları da caydırabilirdi)
+- Gerekçe: Çağrı ödülü doğrudan artırmaz. Her çekim çağrılırsa (uçuş başına 560) iki drone da bütün ölçümleri bilir; çağrısız her biri yarısını.
+- Etkilenen config/dosya: Yok
+- Geçerlilik / yeniden gözden geçirme koşulu: T13'te haberleşme sınırıyla birlikte yeniden sorulur.

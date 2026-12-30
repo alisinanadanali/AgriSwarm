@@ -211,3 +211,20 @@
 - Açık sorunlar: (1) Taranmamış yer bugünkü ödülde neredeyse bedavadır; T08c'nin konusu. (2) A, B'nin bıraktığı yere ancak artan enerjisiyle gider (4–9 çekim); kendi rotasını erken bırakıp oraya yönelmesi politika kararıdır (T08d/T09). (3) `plot_flight.py`, `plot_season.py` hâlâ eski bölge dilini kullanır.
 - Sıradaki görev: T08c — Takım ödülünün ağırlıkları
 - Kullanıcı onayı: Onaylandı (2026-12-29), commit + push
+
+## T08c — Takım ödülünün ağırlıkları
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-047 (`prior_var = 1,0`), D-048 (`c_u = 0,05`, en fazla 5 kat), D-049 (olay hücresi 60 kat, `λ = 0,01`)
+- Değiştirilen dosyalar: `src/agriswarm/env/reward.py`, `src/agriswarm/env/parallel_env.py`, `src/agriswarm/visualization.py`, `src/agriswarm/replay.html`, `configs/*.yaml`, `scripts/compare_baselines.py`, `scripts/show_reward.py`, `scripts/compute_prior.py`, `tests/test_reward.py`, `tests/test_sensor_belief.py`, belgeler
+- Çalıştırılan komutlar: `.venv/Scripts/python.exe -m pytest <dosya>` (paralel); `scripts/demo_help.py`, `scripts/show_reward.py`, `scripts/compare_baselines.py`. Yan yol ölçümü geçici betiklerle yapıldı, depoda değildir.
+- Test sonucu (gerçek): 357 passed (3 yeni)
+- Ölçüm (experiment; ağırlık seçiminde kullanılmamış 8 olaylı + 6 olaysız tarla; ortamın ödülü, tam taramaya göre fark ± standart hata):
+  - tek hücre inceleme: olaylı +10,8 ± 12,3, olaysız −4,4 ± 3,8, ağırlıklı +0,6 ± 4,8
+  - 5 hücre inceleme: +28,5 ± 43,9, −10,4 ± 6,6, ağırlıklı +2,4 ± 15,1 (olaylı tarlada 1390 hücre taranmadan kalır)
+  - her çağrıya gitme: −3,0 ± 9,3, −16,3 ± 11,1, ağırlıklı −11,9 ± 8,0
+  - gerçek olayı bilen inceleme (politika olamaz): olaylı +126,8 ± 46,7
+  - aynı hücreyi 30 kez inceleme: gerçek olay hücresinde −16,8 ± 6,7; olaysız tarlada −13,8 ± 7,4
+  - yeri bekletme (4 uçuşta bir atla, bir tara): 6 tarlanın 6'sında kayıp; ortalama −383 ± 270, tek tarla (110040) ortalamayı sürükler, diğer beşi −56 ile −187 arası
+- Açık sorunlar: (1) Her çekimi çağrıyla göndermek bedavadır: uçuş başına 560 çağrıyla iki drone da bütün tarlanın ölçümünü bilir (çağrısız %50). Ödülü değiştirmez, ama Ç4 (tam paylaşım) kolundan farkı siler. (2) 5 hücrelik incelemenin olaylı tarladaki sonucu belirsizdir; eğitimde taranmayan yer izlenmelidir. (3) Örnek küçüktür.
+- Sıradaki görev: T08d — Baseline'ların ve replay senaryosunun yenilenmesi
+- Kullanıcı onayı: Onaylandı (2026-12-30), commit + push

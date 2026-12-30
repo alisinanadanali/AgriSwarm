@@ -287,7 +287,7 @@ function drawObserver(fl) {
   const sum = n => s[o.step_fields.indexOf(n)];
   const row = (name, key, n) => `<tr><td>${name}</td><td class="r">${fmt(sum(key + "_a"), n)}</td><td class="r">${fmt(sum(key + "_b"), n)}</td></tr>`;
   $("reward").innerHTML = `<tr><th></th><th class="r">A / sol yarı</th><th class="r">B / sağ yarı</th></tr>` + row("Karar kazancı", "gain", 1) +
-    row("Bilgi kazancı (ağırlıklı)", "info", 1) + row("Harcanan enerji", "energy", 0) + row("<b>Ödül</b>", "reward", 1);
+    row("Bilgi kazancı (ağırlıklı)", "info", 1) + row("Taranmamış yer cezası (uçuş sonunda)", "penalty", 1) + row("Harcanan enerji", "energy", 0) + row("<b>Ödül</b>", "reward", 1);
   $("kind").textContent = `Gizli tür: ${o.kind}. Olay hücresi (|değişim| > ${fmt(ep.delta)}): ${o.is_event.reduce((a, b) => a + b, 0)}.`;
 }
 function drawLog(fl) {

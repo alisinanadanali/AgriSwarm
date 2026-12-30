@@ -5,9 +5,9 @@
 İki multispektral drone'un, belirsizlik altında bitki sağlığı haritalaması, görev paylaşımı ve
 adaptif tarama kararlarını öğrenmesini ortak çıkarlı bir takım problemi olarak modelleyen bir MARL
 (CTDE, MAPPO) projesi. Yol haritası 0.4 ile genel toplamlı oyundan ortak ödüle geçildi;
-taranmamış yer cezası ve olay ağırlığı henüz eklenmedi (T08c).
+taranmamış yer cezası ve gerçek olay hücresi ağırlığı eklendi (T08c).
 
-> **Durum:** T08b — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, PettingZoo ortamı, ortak takım ödülü, öğrenmesiz üç baseline ve kayıttan oynayan HTML replay. Henüz öğrenen politika veya eğitim kodu yoktur;
+> **Durum:** T08c — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, PettingZoo ortamı, ortak takım ödülü, öğrenmesiz üç baseline ve kayıttan oynayan HTML replay. Henüz öğrenen politika veya eğitim kodu yoktur;
 > herhangi bir sonuç iddiası bulunmaz. Ortam ve sensörler sentetiktir.
 
 Plan ve çalışma protokolü: [`AgriSwarm_PROJECT_ROADMAP.md`](AgriSwarm_PROJECT_ROADMAP.md) ·

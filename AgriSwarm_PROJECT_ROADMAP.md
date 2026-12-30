@@ -102,7 +102,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Uçuş zinciri | Sonu olmayan dizi; rota eksiğin en yoğun olduğu yerden başlar, yönünü seçer | Onaylı (D-020–D-022, D-037) | T03b |
 | Bilgi | Yerel belief; konum, durum ve "taradım" yayını; süreli çağrı onu tetikleyen çekimin ölçümünü taşır | Onaylı (D-023–D-025, D-043, D-045, D-046) | T04/T08b |
 | Olay tanımı | `\|s_d − s_(d−1)\| > 0,2`, iki yönde; etiket ödülde ve değerlendirmede, aktör görmez | Onaylı (D-029, D-030, D-032) | T06 |
-| Ödül | Tam ortak: gerçek hata maliyetindeki azalma + belirsizlik azalması (gerçek olay hücrelerinde daha ağır) − taranmamış hücre cezası − enerji | Biçim onaylı (D-044), ağırlıklar **öneri bekliyor**; kodda ortak ödül var, iki yeni terim henüz yok | T08c |
+| Ödül | Tam ortak: gerçek hata maliyetindeki azalma + belirsizlik azalması (gerçek olay hücrelerinde daha ağır) − taranmamış hücre cezası − enerji | Onaylı (D-044, D-048, D-049) | T08c |
 | Eylem kısıtları | Erken dönüş, isteğe bağlı bekleme ve taranmış yere tekrar Survey kapalı | Onaylı (D-034–D-036); dönüş koşulu bütün tarlaya genişler (D-042) | T06/T07/T08b |
 | Öğrenme | Ayrı actor, merkezi critic ve tek ortak getiri ile PPO (MAPPO) | Öneri | T10 |
 | Görselleştirme | Kayıttan oynayan tek HTML replay; gizli bilgi ayrı ve başta kapalı panelde; dashboard sonra | Onaylı (D-039–D-041); dashboard açık | T08/T16 |
@@ -142,9 +142,9 @@ r(t) = \Delta C_{hata}(t) + \Delta U_w(t) - \lambda\,(E_A + E_B)(t), \qquad r(T)
 
 - `ΔC_hata`: ortak haritanın alarmlarının gerçek hata maliyetindeki azalma (D-030, D-032). Değişmedi.
 - `ΔU_w`: belirsizlik azalması; **gerçek** olay hücrelerinde daha yüksek ağırlıkla. Hücrenin yalnız ilk Survey'i ve Inspection'ları sayılır (D-036). Toplamı başlangıç belirsizliğiyle sınırlıdır. Ağırlık modelin olay olasılığına bağlanmaz: öyle olsaydı drone olasılığı yükselterek puan toplayabilirdi.
-- Taranmamış hücre cezası uçuş sonunda bir kez kesilir; `f` atlanan uçuş sayısıyla artar. Ceza her uçuşta yinelendiği için yeri bilerek bekletmek kazandırmaz (T08c'de ölçülecek).
+- Taranmamış hücre cezası uçuş sonunda bir kez kesilir; `f` atlanan uçuş sayısıyla artar. Ceza her uçuşta yinelendiği için yeri bilerek bekletmek kazandırmaz (T08c'de altı tarlanın altısında kaybettirdi).
 - Inspection'a, çağrıya veya cevaba sabit puan verilmez.
-- `c_u`, `f`, olay ağırlığı ve `λ`, istenmeyen yan yollar ölçüldükten sonra kullanıcıya sorulur. Ödül gizli gerçeği kullanmayı sürdürür; actor, maske ve critic görmez.
+- Ağırlıklar: `c_u = 0,05`, `f = min(atlanan uçuş, 5)`, olay hücresi 60 kat, `λ = 0,01` (D-048, D-049). Ödül gizli gerçeği kullanmayı sürdürür; actor, maske ve critic görmez.
 
 ### Eski genel toplamlı ödül (0.3; yalnız kontrol)
 
@@ -370,7 +370,7 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **Doğrula:** Çağrısız ölçüm diğer drone'un haritasını değiştirmez; çağrıdaki ölçüm bir adım gecikir ve iki kez sayılmaz; merkezi harita değişmez; iki ödül eşittir; dönüş her zaman mümkündür.
 - **İnceleme:** Çağrı öncesi ve sonrası B'nin haritası; A'nın B tarafındaki yeri tarayabildiği bir uçuş.
 
-#### [ ] T08c — Takım ödülünün ağırlıkları (0.4)
+#### [x] T08c — Takım ödülünün ağırlıkları (0.4)
 - **Kararlar:** D-044 (terimlerin biçimi).
 - **Sor:** `c_u`, `f`, olay hücresi ağırlığı ve `λ` (ölçümlerle birlikte).
 - **Kod:** İki yeni terim saf fonksiyon olarak; bileşenler ayrı loglanır.
@@ -599,7 +599,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041, 0.4 revizyonu D-042–D-044, T08b kararları D-045–D-046 ile kapandı. İlk eksik görev **T08c**'dir; yalnız §4'teki T08c kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041, 0.4 revizyonu D-042–D-044, T08b kararları D-045–D-046 ile kapandı. İlk eksik görev **T08d**'dir; yalnız §4'teki T08d kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 

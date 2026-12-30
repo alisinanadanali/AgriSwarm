@@ -23,7 +23,7 @@ import numpy as np
 from agriswarm.env.drone import LANDED, WORKING, Action
 from agriswarm.env.parallel_env import AGENTS, AgriSwarmEnv
 
-FORMAT = 3
+FORMAT = 4
 TEMPLATE = Path(__file__).with_name("replay.html")
 # Katman -> tamsayıya çevirme çarpanı. scanned: 0/1.
 SCALES = {"stress": 100, "event_prob": 100, "w_std": 1000, "scanned": 1}
@@ -96,7 +96,7 @@ class Recorder:
                 self.event(i, "return", "dönüşe geçti")
             if was[i] != LANDED == d.status:
                 self.event(i, "landed", f"indi; bildiği kadarıyla tarlada {self.drones[i]['left'][-1]} hücre taranmadı")
-        self._steps.append([*(out[1][a] for a in AGENTS), *s.gain, *s.info_gain, *s.energy])
+        self._steps.append([*(out[1][a] for a in AGENTS), *s.gain, *s.info_gain, *s.penalty, *s.energy])
         return out
 
     def _call(self, i: int, c, since: int, own: bool) -> None:
@@ -122,7 +122,8 @@ class Recorder:
                 true_stress=np.rint(100 * season.truth).astype(int).ravel().tolist(),
                 true_change=np.rint(100 * season.true_change).astype(int).ravel().tolist(),
                 is_event=(np.abs(season.true_change) > self.env.reward.delta).astype(int).ravel().tolist(),
-                step_fields=["reward_a", "reward_b", "gain_a", "gain_b", "info_a", "info_b", "energy_a", "energy_b"],
+                step_fields=["reward_a", "reward_b", "gain_a", "gain_b", "info_a", "info_b",
+                             "penalty_a", "penalty_b", "energy_a", "energy_b"],  # fmt: skip
                 steps=[[round(float(x), 6) for x in r] for r in self._steps],
             ),
         )

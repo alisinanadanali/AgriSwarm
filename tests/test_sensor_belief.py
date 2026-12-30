@@ -210,7 +210,7 @@ def test_config_prior_matches_reserved_seeds(name):
     mean, var, q, event_prob, share = cp.population_stats(raw)
     c = BeliefConfig.from_dict(raw["belief"])
     assert c.prior_mean == pytest.approx(mean, abs=5.1e-5)
-    assert c.prior_var == pytest.approx(var, abs=5.1e-5)
+    assert c.prior_var == 1.0 > 10 * var  # bilerek geniş (D-047)
     assert float(raw["belief"]["process_var_per_day"]) == pytest.approx(q, abs=5.1e-7)
     assert raw["change"]["event_prob"] == pytest.approx(event_prob, abs=5.1e-5)
     assert raw["change"]["ordinary_share"] == pytest.approx(share, abs=5.1e-5)

@@ -25,6 +25,7 @@ from agriswarm.env.reward import (
     model_risk,
     rewards,
     team_value,
+    unscanned_penalty,
     zone_sums,
 )
 from agriswarm.env.sensor import INSPECTION, SURVEY, MeasurementId, Observation
@@ -39,7 +40,7 @@ A, B = AGENTS
 def test_approved_values():
     for name in ("debug", "experiment"):
         cfg = RewardConfig.from_dict(load_config(ROOT / "configs" / f"{name}.yaml")["reward"])
-        assert cfg == RewardConfig(ERROR_COST, True, 0.2, 10, 1, 0.5, 0.5, 0.01, 0.1)
+        assert cfg == RewardConfig(ERROR_COST, True, 0.2, 10, 1, 0.5, 0.5, 0.01, 0.1, 60, 0.05, 5)
 
 
 # --- S1-S3 ---
@@ -130,8 +131,27 @@ def test_information_pays_for_first_surveys_and_inspections_and_more_for_stale_c
     assert (gain[:, 0] > gain[:, 1]).all()
 
 
+def test_information_counts_more_in_true_event_cells_only_in_the_main_signal():
+    before, after = measured(0.15)
+    event = np.zeros((12, 16), bool)
+    event[5, 3] = True
+
+    def info(signal, e):
+        cfg = replace(CFG, signal=signal)
+        return (cost_map(before, e, cfg) - cost_map(after, e, cfg))[1]
+
+    plain = info(ERROR_COST, np.zeros_like(event))
+    np.testing.assert_allclose(info(ERROR_COST, event), np.where(event, 60, 1) * plain)
+    np.testing.assert_array_equal(info(MODEL_RISK, event), plain)  # kontrol gizli gerçeği kullanmaz
+
+
+def test_unscanned_penalty_by_hand():
+    covered = np.array([True, False, False, False, False])
+    np.testing.assert_allclose(unscanned_penalty(covered, np.array([9, 0, 1, 4, 9]), CFG), [0, 0.05, 0.10, 0.25, 0.25])
+
+
 def test_bad_config_is_rejected():
-    for bad in ({"signal": "x"}, {"shared": 1}, {"cost_miss": 0}, {"alpha": -1}, {"delta": float("nan")}):
+    for bad in ({"signal": "x"}, {"shared": 1}, {"cost_miss": 0}, {"alpha": -1}, {"event_weight": -1}, {"unscanned_cost": -1}, {"max_skips": 0}, {"max_skips": 1.5}, {"delta": float("nan")}):
         with pytest.raises(ValueError):
             RewardConfig.from_dict({**RAW["reward"], **bad})
 
@@ -167,6 +187,25 @@ def test_step_gains_add_up_to_the_whole_flight(signal):
         energy = np.sum([s.energy for s in steps], axis=0)
         assert energy.tolist() == [54, 54]
         np.testing.assert_allclose(rew.sum(0), rewards(gain, energy, env.reward), atol=1e-9)
+
+
+def test_unscanned_cells_are_charged_once_at_the_end_and_more_after_each_skip():
+    """İki drone yalnız birer çekim yapıp döner; ceza son adımda, atlanan uçuşla artarak gelir."""
+    env, paid = AgriSwarmEnv(RAW), []
+    for f in range(7):
+        env.reset(seed=1 if f == 0 else None)
+        missed = env.memory.missed.copy()
+        for d in env.flight.drones:
+            d.battery = 3  # güney, Survey, dönüş
+        for a in (Action.SOUTH, Action.SURVEY, Action.RETURN):
+            assert env.last_step is None or env.last_step.penalty == (0, 0)
+            _, r, *_ = env.step({A: (a, 0), B: (a, 0)})
+        assert not env.agents
+        left = ~env.info.central.covered
+        assert sum(env.last_step.penalty) == pytest.approx(0.05 * np.minimum(missed + 1, 5)[left].sum())
+        assert r[A] == r[B] == pytest.approx(-sum(env.last_step.penalty) - 0.01 * sum(env.last_step.energy))
+        paid.append(sum(env.last_step.penalty))
+    np.testing.assert_allclose(np.array(paid) / paid[0], [1, 2, 3, 4, 5, 5, 5])
 
 
 def test_rewards_differ_between_drones_only_in_general_sum_mode():

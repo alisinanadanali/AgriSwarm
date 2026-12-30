@@ -22,7 +22,7 @@ from agriswarm.env.parallel_env import AgriSwarmEnv
 from agriswarm.env.reward import alarms
 from agriswarm.policies.baselines import POLICIES, fly, make_policies
 
-COLUMNS = ("adım", "taranan %", "eksik hücre", "enerji", "karar", "bilgi", "ödül A", "ödül B", "olay", "kaçan", "yanlış alarm")
+COLUMNS = ("adım", "taranan %", "eksik hücre", "enerji", "karar", "bilgi", "ceza", "ödül", "olay", "kaçan", "yanlış alarm")
 
 
 def run(job):
@@ -37,8 +37,8 @@ def run(job):
         event = np.abs(env._season.true_change) > cfg.delta
         alarm = alarms(b.prob_change_beyond(cfg.delta), cfg)
         s = lambda k: float(np.sum([getattr(r, k) for r in steps]))  # noqa: E731
-        rows.append((len(steps), 100 * b.covered.mean(), (~b.covered).sum(), s("energy"), s("gain"), s("info_gain"),
-                     *total, event.sum(), (event & ~alarm).sum(), (alarm & ~event).sum()))  # fmt: skip
+        rows.append((len(steps), 100 * b.covered.mean(), (~b.covered).sum(), s("energy"), s("gain"), s("info_gain"), s("penalty"),
+                     total[0], event.sum(), (event & ~alarm).sum(), (alarm & ~event).sum()))  # fmt: skip
         if f == 0:
             scans = b.covered.copy()
     return policy, seed, rows, scans

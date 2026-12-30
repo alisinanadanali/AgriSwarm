@@ -32,9 +32,9 @@ observation:           # drone'un bildikleri ve mesajlar (T04)
   delay_steps: 1       # t adımındaki mesaj en erken t+1 kararında görünür
   call_valid_strips: 2 # çağrının ömrü, şerit süresi cinsinden (deney 108, debug 22 adım)
 
-belief:                # nüfus öncülü ve q: scripts/compute_prior.py, ayrılmış seed 900000-900199
+belief:                # öncül ortalaması ve q: scripts/compute_prior.py, ayrılmış seed 900000-900199
   prior_mean: 0.1531
-  prior_var: 0.0349
+  prior_var: 1.0       # elle seçilmiş geniş değer (D-047); veriden hesaplanan 0.0349, stresli yerde yanlış alarm üretiyordu
   process_var_per_day: 0.000180   # q: uçuşlar arası değişim varyansı / gün
 
 change:                # bugünkü değişimin modeli (T02c); olay karışımı: scripts/compute_prior.py
@@ -59,7 +59,7 @@ scenario:                    # tarihler arası gizli durum (T02b); istatistiksel
   past_route_complete_prob: 1.0        # geçmiş rotalar tam biter (D-020)
   past_route_fraction: [0.5, 1.0]      # yalnız yukarıdaki değer 1'den küçükse kullanılır
 
-reward:                      # karar maliyeti ve general-sum ödül (T06)
+reward:                      # karar maliyeti ve takım ödülü (T06, T08c)
   signal: error_cost         # error_cost: gerçek hata (ana); model_risk, variance: kontroller
   shared: true               # tam ortak ödül (D-042); false: eski genel toplamlı kontrol
   delta: 0.2                 # olay: stres iki uçuş arasında bundan fazla artar veya azalır
@@ -69,3 +69,6 @@ reward:                      # karar maliyeti ve general-sum ödül (T06)
   beta: 0.5                  # yalnız shared: false; kendi yarısındaki kazancın ek ağırlığı
   energy_weight: 0.01        # lambda, enerji birimi başına
   info_weight: 0.1           # haritadaki belirsizlik azalmasının değeri
+  event_weight: 60           # gerçek olay hücresinde info_weight'in katı (D-049)
+  unscanned_cost: 0.05       # c_u: uçuş sonunda taranmamış hücre başına (D-048)
+  max_skips: 5               # ceza üst üste atlanan uçuş sayısıyla çarpılır, en fazla bu kadar

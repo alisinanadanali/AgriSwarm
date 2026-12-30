@@ -15,7 +15,7 @@ Bölge sahipliği yoktur (D-042): sol/sağ yalnız başlangıç yönüdür, iki 
 
 Eylem: [uçuş eylemi (Action), çağrı (0/1)]. Çağrı enerji ve adım harcamaz.
 
-Ödül T06'dadır (``reward.py``). Ana ödül gizli gerçeği kullanır, ama yalnız ödül olarak döner;
+Ödül ``reward.py``'dedir (T06, T08c). Ana ödül gizli gerçeği kullanır, ama yalnız ödül olarak döner;
 gözlemlere, maskelere ve ``infos``'a girmez.
 """
 
@@ -38,7 +38,7 @@ from agriswarm.env.observation import (
     ObservationConfig,
     TeamInfo,
 )
-from agriswarm.env.reward import RewardConfig, cost_map, rewards, zone_sums
+from agriswarm.env.reward import RewardConfig, cost_map, rewards, unscanned_penalty, zone_sums
 from agriswarm.env.scenario import ScenarioConfig, Season, split_of
 from agriswarm.env.sensor import SURVEY, Observation, SensorConfig
 
@@ -55,6 +55,7 @@ class StepRecord(NamedTuple):
     gain: tuple[float, float]  # karar maliyetindeki azalma, sol ve sağ yarı
     info_gain: tuple[float, float]  # ağırlıklı belirsizlik azalması, sol ve sağ yarı
     energy: tuple[int, int]  # E_A, E_B
+    penalty: tuple[float, float]  # taranmamış yer cezası, sol ve sağ yarı; yalnız son adımda
 
 
 class AgriSwarmEnv(ParallelEnv):
@@ -171,13 +172,17 @@ class AgriSwarmEnv(ParallelEnv):
             gains = zone_sums(self._cost - cost, self.info.zones)
             self._cost = cost
         energy = tuple(b - d.battery for b, d in zip(battery, self.flight.drones))
-        self.last_step = StepRecord(tuple(moves), tuple(blocked), tuple(calls), new_cells, *map(tuple, gains.tolist()), energy)
-        done = self.flight.done
+        done, penalty = self.flight.done, np.zeros(2)
+        if done:
+            penalty = zone_sums(unscanned_penalty(self.info.central.covered, self.memory.missed, self.reward), self.info.zones)
+        self.last_step = StepRecord(
+            tuple(moves), tuple(blocked), tuple(calls), new_cells, *map(tuple, gains.tolist()), energy, tuple(penalty.tolist())
+        )
         if done:
             self.agents = []
         return (
             self._observe(),
-            dict(zip(AGENTS, rewards(gains.sum(0), energy, self.reward))),
+            dict(zip(AGENTS, rewards(gains.sum(0) - penalty, energy, self.reward))),
             {a: done for a in AGENTS},
             {a: False for a in AGENTS},
             {a: {} for a in AGENTS},

@@ -54,7 +54,7 @@ def main() -> None:
         end = costs()
         for s in SIGNALS:
             g = zone_sums(start[s] - end[s], env.info.zones)
-            u = rewards(g.sum(0), energy, replace(cfg, signal=s))
+            u = rewards(g.sum(0) - env.last_step.penalty, energy, replace(cfg, signal=s))
             head = f"{env._season.flight + 1:>4}  {env._season.kind:<11}  {event().sum():>12}" if s == ERROR_COST else " " * 31
             print(f"{head}  {s:<10}  {g[0, 0]:>+7.1f}  {g[0, 1]:>+7.1f}  {g[1, 0]:>+7.1f}  {g[1, 1]:>+7.1f}  {u[0]:>+7.1f}  {u[1]:>+7.1f}")
         print(f"      adım adım toplanan ödül: A {total[0]:+.1f}, B {total[1]:+.1f}; enerji {energy[0]}, {energy[1]}")
