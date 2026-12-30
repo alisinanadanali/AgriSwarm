@@ -69,6 +69,11 @@ def standardized_innovation(y: float, mean: float, var: float, noise_var: float)
     return float((y - mean) / np.sqrt(var + noise_var))
 
 
+def _tail(delta: float, mean: np.ndarray, var: np.ndarray) -> np.ndarray:
+    """P(X > delta), X ~ N(mean, var)."""
+    return 0.5 * np.vectorize(erfc, otypes=[float])((delta - mean) / np.sqrt(2 * np.maximum(var, 1e-300)))
+
+
 class ChangeBelief:
     """Bugünkü uçuşun haritası: s_d (mean, var) ve w (w_mean, w_var, event_prob)."""
 
@@ -89,6 +94,8 @@ class ChangeBelief:
         self._g = np.stack([np.full(shape, 1 - cfg.event_prob), np.full(shape, cfg.event_prob)])
         self._wm = np.zeros((2, *shape))
         self._wv = np.broadcast_to(self._v[:, None, None], (2, *shape)).copy()
+        # Aynı bileşenlerde sapma u = w + e: ortalama, varyans, Cov(w, u); yalnız ``prob_after`` için
+        self._um, self._uv, self._cwu = np.zeros((2, *shape)), self._wv + forecast.V, self._wv.copy()
         self.mean, self.var = forecast.mu0.copy(), forecast.P0.copy()
 
     covered = property(lambda self: self.direct.covered)
@@ -106,12 +113,26 @@ class ChangeBelief:
 
     def prob_change_above(self, delta: float) -> np.ndarray:
         """P(w > delta), karışımın kuyruk olasılığı."""
-        a = (delta - self._wm) / np.sqrt(2 * np.maximum(self._wv, 1e-300))
-        return (self._g * 0.5 * np.vectorize(erfc, otypes=[float])(a)).sum(0)
+        return (self._g * _tail(delta, self._wm, self._wv)).sum(0)
 
     def prob_change_beyond(self, delta: float) -> np.ndarray:
         """P(|w| > delta): iki yönde de olağan dışı değişim."""
         return self.prob_change_above(delta) + 1.0 - self.prob_change_above(-delta)
+
+    def prob_after(self, ys, xs, noise_var: float, delta: float, nodes: int = 129) -> tuple[np.ndarray, np.ndarray]:
+        """Hücreler bir kez daha ölçülseydi: olası sonuçların (ağırlığı, P(|w| > delta)'sı), (hücre, düğüm).
+
+        Ölçülecek değerin dağılımı iki Gauss'un karışımıdır; tek boyutlu ızgarada toplanır.
+        """
+        g, wm, wv, um, uv, cwu = (a[:, ys, xs][..., None] for a in (self._g, self._wm, self._wv, self._um, self._uv, self._cwu))
+        s2 = uv + noise_var
+        lo, hi = (um - 6 * np.sqrt(s2)).min(0), (um + 6 * np.sqrt(s2)).max(0)
+        y = lo + (hi - lo) * np.linspace(0, 1, nodes)
+        dens = g * np.exp(-((y - um) ** 2) / (2 * s2)) / np.sqrt(s2)
+        total = dens.sum(0)
+        m, v = wm + cwu / s2 * (y - um), np.broadcast_to(wv - cwu**2 / s2, dens.shape)
+        p = (dens * (_tail(delta, m, v) + 1.0 - _tail(-delta, m, v))).sum(0) / np.maximum(total, 1e-300)
+        return total / total.sum(1, keepdims=True), p
 
     def update(self, observations: Iterable[Observation]) -> list[Innovation]:
         """Aynı anda alınan ölçümleri işle; yeni olanların sürprizini döndür.
@@ -166,7 +187,7 @@ class ChangeBelief:
         e = V[:, None] * (ok & (dy == 0) & (dx == 0))  # geçmişin hatası yalnız kendi hücresinde
 
         diag = np.arange(D.shape[1])
-        ll, wm, wv, um, uv = (np.empty((2, len(ys))) for _ in range(5))
+        ll, wm, wv, um, uv, cwu = (np.empty((2, len(ys))) for _ in range(6))
         for k, v in enumerate(self._v):
             S = v * rho_nn
             S[:, diag, diag] += D
@@ -176,6 +197,7 @@ class ChangeBelief:
             ll[k] = -0.5 * ((r * sol[:, :, 0]).sum(1) + np.linalg.slogdet(S)[1])
             wm[k], wv[k] = (cw * sol[:, :, 0]).sum(1), v - (cw * sol[:, :, 1]).sum(1)
             um[k], uv[k] = (cu * sol[:, :, 0]).sum(1), v + V - (cu * sol[:, :, 2]).sum(1)
+            cwu[k] = v - (cw * sol[:, :, 2]).sum(1)
 
         p = self.cfg.event_prob
         ll += np.log([[1 - p], [p]])
@@ -183,6 +205,7 @@ class ChangeBelief:
         g /= g.sum(0)
         u = (g * um).sum(0)
         self._g[:, ys, xs], self._wm[:, ys, xs], self._wv[:, ys, xs] = g, wm, wv
+        self._um[:, ys, xs], self._uv[:, ys, xs], self._cwu[:, ys, xs] = um, uv, cwu
         self.mean[ys, xs] = f.mu0[ys, xs] + u
         self.var[ys, xs] = (g * (uv + um**2)).sum(0) - u**2
 

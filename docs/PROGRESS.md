@@ -251,3 +251,22 @@
 - Açık sorunlar: (1) Bütün tarla kuralı iki drone da onu uçurunca çalışır; diğeri şerit uçarsa küçük tarlada 60 hücre boş kalır. (2) Varyans politikası yardımsız uçuşta da 96 hücre bırakır. (3) Örnek küçüktür.
 - Sıradaki görev: T09 — Eşik ve beklenen karar değeri politikaları
 - Kullanıcı onayı: Onaylandı (2026-12-30), commit + push
+
+## T09 — Eşik ve beklenen karar değeri politikaları
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-051, D-052, D-053
+- Değiştirilen dosyalar: `src/agriswarm/policies/decision.py` (yeni), `scripts/show_answers.py` (yeni), `tests/test_decision.py` (yeni), `src/agriswarm/env/change.py` (`prob_after`), `src/agriswarm/policies/baselines.py`, `tests/test_baselines.py`, belgeler
+- Çalıştırılan komutlar: `.venv/Scripts/python.exe -m pytest <dosya>` (paralel); `scripts/show_answers.py --config configs/debug.yaml --fields 60`. Tarla ölçümü geçici betikle yapıldı, depoda değildir.
+- Test sonucu (gerçek): 381 passed
+- Ölçüm (experiment; ön ölçümde kullanılmamış 12 olaylı + 9 olaysız tarla, tek uçuş; tam taramaya göre ödül farkı ± standart hata):
+
+| Politika | Olaylı | Olaysız | Ağırlıklı | Olaylı tarlada taranmayan | İncelenen / gerçek olay |
+|---|---:|---:|---:|---:|---:|
+| Sabit eşik | −62,9 ± 33,3 | −27,7 ± 6,4 | −39,4 ± 11,8 | 673 | 57,7 / 13,2 |
+| Beklenen değer | +33,7 ± 32,7 | −2,2 ± 5,9 | +9,6 ± 11,5 | 663 | 66,7 / 40,8 |
+| Beklenen değer, çağrısız | +36,0 ± 34,7 | −2,2 ± 5,9 | +10,4 ± 12,1 | 663 | 66,6 / 40,7 |
+
+- Çağrılar: 121 çağrının hiçbiri kabul edilmedi (ortanca uzaklık 42 hücre). 21 tarlanın 20'sinde çağrı ödülü değiştirmedi, birinde 27,6 puan düşürdü. Küçük gridde kabul örneği vardır (seed 34).
+- Açık sorunlar: (1) Beklenen değer politikasının tam taramadan iyi olduğu bu örnekle gösterilemedi (olaylı 12 tarlanın 5'inde kazandı). (2) İki drone özdeş olduğundan yardım büyük gridde değer üretmiyor; T10'dan önce kullanıcıya sorulur. (3) Komşu hücrelerin riskindeki azalma sayılmaz.
+- Sıradaki görev: Yardımın değeri hakkında karar, sonra T10 — Actor/critic ağları
+- Kullanıcı onayı: Onaylandı (2026-12-30), commit + push

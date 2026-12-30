@@ -23,11 +23,11 @@ def run(policy, seed=1, name="debug", policy_seed=0):
 
 
 @pytest.mark.parametrize("policy", POLICIES)
-def test_flights_finish_at_base_without_calls_and_replay_exactly(policy):
+def test_flights_finish_at_base_and_replay_exactly(policy):
     for seed in range(4):
         env, steps, total = run(policy, seed)
         assert all(d.status == LANDED and d.pos == d.base and d.battery >= 0 for d in env.flight.drones)
-        assert all(s.calls == (None, None) and Action.WAIT not in s.actions for s in steps)
+        assert all((policy == "value" or s.calls == (None, None)) and Action.WAIT not in s.actions for s in steps)
         assert len(steps) <= 55
         _, again, total2 = run(policy, seed)
         assert [s.actions for s in steps] == [s.actions for s in again]
@@ -118,7 +118,7 @@ def replace_other(view, pos, status):
 
 
 def test_policies_do_not_react_to_hidden_values():
-    """Şerit ve varyans politikasının rotası gizli haritadan bağımsızdır."""
+    """Ölçüme bakmayan politikaların rotası gizli haritadan bağımsızdır."""
     for policy in ("strip", "variance"):
         a, b = AgriSwarmEnv(RAWS["debug"]), AgriSwarmEnv(RAWS["debug"])
         a.reset(seed=1), b.reset(seed=1)

@@ -1,4 +1,5 @@
-"""Öğrenmesiz karşılaştırma politikaları (T07). Hiçbiri çağrı yapmaz veya yardıma gitmez.
+"""Öğrenmesiz karşılaştırma politikaları (T07). Buradakiler inceleme ve çağrı yapmaz; yapanlar
+``decision.py``'dedir (T09).
 
 Politika yalnız kendi ``LocalView``'unu, kendi ``Drone`` durumunu ve maskesini görür; ortamı,
 gizli haritayı veya diğer drone'un gerçek durumunu almaz.
@@ -23,6 +24,9 @@ class RandomPolicy:
     def start(self, view: LocalView, own: Drone) -> None:
         pass
 
+    def wants_call(self, view: LocalView, own: Drone, cell: tuple[int, int]) -> bool:
+        return False
+
     def act(self, view: LocalView, own: Drone, mask: np.ndarray) -> Action:
         return Action(int(self.rng.choice(np.flatnonzero(mask))))
 
@@ -46,6 +50,10 @@ class _SweepPolicy:
     def start(self, view: LocalView, own: Drone) -> None:
         self.target: Task | None = None
         self.last: tuple | None = None  # (konum, eylem): engellenmeyi fark etmek için
+
+    def wants_call(self, view: LocalView, own: Drone, cell: tuple[int, int]) -> bool:
+        """Son çekimin en şüpheli hücresi ``cell`` için diğer drone çağrılsın mı?"""
+        return False
 
     def _cells(self, a: np.ndarray, t: Task) -> np.ndarray:
         r = self.footprint // 2
@@ -143,14 +151,18 @@ class VariancePolicy(_SweepPolicy):
         return tasks[int(np.argmax([self._cells(drop, t).sum() / c for t, c in zip(tasks, cost)]))]
 
 
-POLICIES = ("random", "strip", "variance")
+POLICIES = ("random", "strip", "variance", "threshold", "value")
 
 
 def make_policies(name: str, env: AgriSwarmEnv, seed: int = 0) -> tuple:
     """İki drone için aynı türden politika."""
     if name == "random":
         return tuple(RandomPolicy(int(s)) for s in np.random.SeedSequence(seed).generate_state(2))
-    kind = {"strip": StripPolicy, "variance": VariancePolicy}[name]
+    from agriswarm.policies.decision import ThresholdPolicy, ValuePolicy  # döngüsel import olmasın
+
+    if name == "value":
+        return tuple(ValuePolicy(i, env.shape, env.drone, env.sensor, env.reward) for i in (0, 1))
+    kind = {"threshold": ThresholdPolicy, "strip": StripPolicy, "variance": VariancePolicy}[name]
     return tuple(kind(i, env.shape, env.drone, env.sensor) for i in (0, 1))
 
 
@@ -160,11 +172,15 @@ def fly(env: AgriSwarmEnv, policies: Sequence) -> tuple[list[StepRecord], np.nda
     for p, v, d in zip(policies, views, drones):
         p.start(v, d)
     steps, total = [], np.zeros(2)
-    masks = [env.action_mask(i)[0] for i in (0, 1)]
+    masks = [env.action_mask(i) for i in (0, 1)]
     while env.agents:
-        acts = {a: (policies[i].act(views[i], drones[i], masks[i]), 0) for i, a in enumerate(AGENTS)}
+        acts = {}
+        for i, a in enumerate(AGENTS):
+            c = env.call_candidate(i) if masks[i][1][1] else None  # drone'un yalnız kendi haritasından
+            call = c is not None and policies[i].wants_call(views[i], drones[i], (c.id.y, c.id.x))
+            acts[a] = (policies[i].act(views[i], drones[i], masks[i][0]), int(call))
         obs, reward, *_ = env.step(acts)
-        masks = [obs[a]["action_mask"][0] for a in AGENTS]
+        masks = [obs[a]["action_mask"] for a in AGENTS]
         steps.append(env.last_step)
         total += [reward[a] for a in AGENTS]
     return steps, total

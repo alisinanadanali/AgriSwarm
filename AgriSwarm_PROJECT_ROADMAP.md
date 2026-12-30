@@ -383,7 +383,7 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **Doğrula:** T07 testlerinin yeni kurala göre karşılıkları; T07 tablosu yeniden ölçülür.
 - **İnceleme:** Eski ve yeni tablo yan yana. T09'dan önce değişim modelinin yanlış alarmları kullanıcıya ayrıca sorulur.
 
-#### [ ] T09 — Eşik ve beklenen karar değeri politikaları
+#### [x] T09 — Eşik ve beklenen karar değeri politikaları
 - **Sor:** Eşik politikasının `z` değeri ve komşuluğu? Aday hedef kümesi ve planlama ufku?
 - **Kod:** (a) Eşik aşılınca komşuları tarayan basit kural; bilinçli bir sabit-eşik karşılaştırmasıdır. (b) Maliyete duyarlı beklenen karar değeri: ölçüm öncesi riskten olası ölçümler sonrası **beklenen** riski çıkarır, planlı Survey'in zaten sağlayacağı bilgiyi düşer, kalan değeri maliyetle karşılaştırır. Çağrıya cevap, takımın en iyi uygulanabilir alternatifiyle ortak ödül farkı üzerinden değerlendirilir. Doğrusal Gauss modelde gelecekteki tahmin ortalamasının dağılımı kapalı biçimde bilindiğinden hücre başına tek boyutlu sayısal integral yeterlidir.
 - **Doğrula:** Gizli haritaya erişmez; beklenen kazanç sayısal hata payı içinde negatif değildir; elle kurulmuş kabul ve ret örneklerinde beklenen kararı verir; planlı Survey'in hemen göreceği hücreye ek değer yazmaz; aynı seed ve bütçeyle T07 karşılaştırması.
@@ -599,7 +599,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041, 0.4 revizyonu D-042–D-044, T08b kararları D-045–D-046 ile kapandı. İlk eksik görev **T09**'dur; yalnız §4'teki T09 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041, 0.4 revizyonu D-042–D-044, T08b kararları D-045–D-046, T08c kararları D-047–D-050, T09 kararları D-051–D-053 ile kapandı. T10'dan önce yardımın değerini artıracak bir değişiklik kullanıcıya sorulur. İlk eksik görev **T10**'dur; yalnız §4'teki T10 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 

@@ -401,3 +401,27 @@
 - Gerekçe: Çağrı ödülü doğrudan artırmaz. Her çekim çağrılırsa (uçuş başına 560) iki drone da bütün ölçümleri bilir; çağrısız her biri yarısını.
 - Etkilenen config/dosya: Yok
 - Geçerlilik / yeniden gözden geçirme koşulu: T13'te haberleşme sınırıyla birlikte yeniden sorulur.
+
+### D-051 | 2026-12-30 | T09
+- Karar: Sabit eşik politikası
+- Kullanıcının seçimi: Son çekimde sapma `|z| > 3` ise o hücre ve dört komşusu incelenir; bedele bakılmaz
+- Alternatif: `|z| > 4` (daha isabetli, ama uçuş başına yalnız 1–2 hücre işaretler)
+- Gerekçe: Bilerek basit tutulan karşılaştırmadır.
+- Etkilenen config/dosya: `src/agriswarm/policies/decision.py` (`Z_LIMIT`)
+- Geçerlilik / yeniden gözden geçirme koşulu: `z`, hücrenin bugünkü bütün ölçümlerinin uçuş başındaki beklentiden farkıdır.
+
+### D-052 | 2026-12-30 | T09
+- Karar: Beklenen değer politikasının adayları ve ufku
+- Kullanıcının seçimi: Drone'un çevresindeki 3 × 3 hücre; her seferinde tek inceleme, sonra yeniden hesap. Ertelenen taramanın bedeli ödül ağırlıklarından ve modelden, uçuş başında hesaplanır
+- Alternatif: 9 × 9 hücre (hesabı daha pahalı; ön ölçümde kazancı daha yüksek değildi)
+- Gerekçe: Ön ölçümde (28 tarla) tam taramayı ortalamada geçen ilk kural: +16 ± 10.
+- Etkilenen config/dosya: `src/agriswarm/policies/decision.py`, `src/agriswarm/env/change.py` (`prob_after`)
+- Geçerlilik / yeniden gözden geçirme koşulu: **Düzeltme:** ön ölçümdeki 0,31 puanlık enerji bedeli, bir Survey'in belirsizliği %85 azalttığı varsayımına dayanıyordu; ölçülen azalma yaklaşık %27'dir. Koddaki hesap karar riskini ve olay ağırlığını da sayar.
+
+### D-053 | 2026-12-30 | T09
+- Karar: Çağrının beklenen değer politikasına girişi
+- Kullanıcının seçimi: İki drone da yerinde inceler. Kendisinin incelemesi değmeyen drone çağırır; diğeri, beklenen fayda inceleme ve yol bedelini aşarsa gider
+- Alternatif: A hiç incelemez, yalnız çağırır (ön ölçümde +5 ± 3; yardım daha sık görülür)
+- Gerekçe: İki drone aynı işi yaptığından yerinde inceleme çoğu zaman daha ucuzdur.
+- Etkilenen config/dosya: `src/agriswarm/policies/decision.py`, `src/agriswarm/policies/baselines.py` (`fly`)
+- Geçerlilik / yeniden gözden geçirme koşulu: **Uygulama yorumu:** her çekimde çağırmamak için, hücre orada duran bir drone için incelemeye değer olmalıdır. Gelen, çağıranın o hücreleri incelemeyeceğini varsayar. Yardımı anlamlı kılacak bir değişiklik T10'dan önce kullanıcıya sorulur.
