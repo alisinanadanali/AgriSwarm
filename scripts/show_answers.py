@@ -1,4 +1,4 @@
-"""T09 inceleme çıktısı: beklenen değer politikasının çağrılara verdiği cevapların hesabı.
+"""T09 inceleme çıktısı: A'nın çağrılarına B'nin (beklenen değer politikası) verdiği cevapların hesabı.
 
 Sırayla tarlaları uçar; bir kabul ve bir ret bulunca durur. Karar yalnız drone'un kendi bilgisine
 dayanır; "gerçek olay" sütunu sonradan, gizli gerçekten eklenir.

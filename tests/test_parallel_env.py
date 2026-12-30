@@ -179,10 +179,10 @@ def test_invalid_actions_are_rejected_without_changing_the_flight():
 def test_masks_ignore_the_other_drone_and_conflict_is_resolved_in_step():
     env = make()
     obs, *_ = go(env, S, S)
-    assert obs[B]["action_mask"][0][Action.WEST] == 1  # A orada durduğu halde açık
-    go(env, IN, Action.WEST)
-    assert env.last_step.blocked == (1,)
-    assert env.flight.drones[1].pos == (1, 8)
+    assert obs[A]["action_mask"][0][Action.EAST] == 1  # B orada durduğu halde açık
+    go(env, Action.EAST, IN)
+    assert env.last_step.blocked == (0,)
+    assert env.flight.drones[0].pos == (1, 7)
 
 
 # --- çağrı ---
@@ -254,14 +254,15 @@ def test_return_opens_when_the_battery_only_allows_it():
 def test_survey_needs_an_unscanned_cell_but_inspection_does_not():
     env = make()
     go(env, S, S)
-    assert env.action_mask(0)[0][SV] == 1
-    go(env, SV, None)
-    move = env.action_mask(0)[0]
-    assert move[SV] == 0 and move[IN] == 1  # A (1, 7): hepsi tarandı
-    go(env, Action.SOUTH, None)
-    assert env.action_mask(0)[0][SV] == 1  # (2, 7): satır 3 yeni
-    env.info.views[0].reported[3] = True  # diğer drone bildirdi
-    assert env.action_mask(0)[0][SV] == 0
+    assert env.action_mask(1)[0][SV] == 1
+    go(env, None, SV)
+    move = env.action_mask(1)[0]
+    assert move[SV] == 0 and move[IN] == 1  # B (1, 8): hepsi tarandı
+    assert env.action_mask(0)[0][IN] == 0  # A'da sensör yok (D-054)
+    go(env, None, Action.SOUTH)
+    assert env.action_mask(1)[0][SV] == 1  # (2, 8): satır 3 yeni
+    env.info.views[1].reported[3] = True  # diğer drone bildirdi
+    assert env.action_mask(1)[0][SV] == 0
 
 
 def test_waiting_is_never_offered_and_some_action_always_is():

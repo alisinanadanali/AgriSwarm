@@ -7,7 +7,7 @@ adaptif tarama kararlarını öğrenmesini ortak çıkarlı bir takım problemi 
 (CTDE, MAPPO) projesi. Yol haritası 0.4 ile genel toplamlı oyundan ortak ödüle geçildi;
 taranmamış yer cezası ve gerçek olay hücresi ağırlığı eklendi (T08c).
 
-> **Durum:** T09 — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, PettingZoo ortamı, ortak takım ödülü, öğrenmesiz üç baseline ve kayıttan oynayan HTML replay. Henüz öğrenen politika veya eğitim kodu yoktur;
+> **Durum:** T09b — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, yalnız B'de inceleme sensörü, PettingZoo ortamı, ortak takım ödülü, öğrenmesiz üç baseline ve kayıttan oynayan HTML replay. Henüz öğrenen politika veya eğitim kodu yoktur;
 > herhangi bir sonuç iddiası bulunmaz. Ortam ve sensörler sentetiktir.
 
 Plan ve çalışma protokolü: [`AgriSwarm_PROJECT_ROADMAP.md`](AgriSwarm_PROJECT_ROADMAP.md) ·

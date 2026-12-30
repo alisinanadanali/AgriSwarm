@@ -47,11 +47,16 @@ class DroneConfig:
     inspection: int
     wait: int
     inspection_steps: int
+    inspectors: tuple[int, ...]  # Inspection sensörü taşıyan drone'lar (D-054)
 
     @classmethod
     def from_dict(cls, d: dict) -> "DroneConfig":
-        cfg = cls(**d["energy"], inspection_steps=d["inspection_steps"])
+        cfg = cls(**d["energy"], inspection_steps=d["inspection_steps"], inspectors=tuple(d["inspectors"]))
+        if cfg.inspectors not in ((), (0,), (1,), (0, 1)):
+            raise ValueError("inspectors sıralı drone numaraları olmalı")
         for name, v in vars(cfg).items():
+            if name == "inspectors":
+                continue
             if type(v) is not int or v < 1:
                 raise ValueError(f"{name} pozitif tamsayı olmalı")
         return cfg
@@ -191,7 +196,7 @@ class Flight:
             if after >= 0 and spare >= c.wait:  # ikinci koşul: engellenirse
                 out.append(a)
         for a, cost in ((Action.SURVEY, c.survey), (Action.INSPECT, c.inspection), (Action.WAIT, c.wait)):
-            if spare >= cost:
+            if spare >= cost and (a != Action.INSPECT or drone in c.inspectors):
                 out.append(a)
         return out + [Action.RETURN]
 

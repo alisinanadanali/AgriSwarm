@@ -1,5 +1,6 @@
 """T03a: hareket, batarya, çakışma ve dönüş testleri."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -64,12 +65,20 @@ def covered_by(shots, drone, h, w):
 def test_config_values(name):
     c = DroneConfig.from_dict(load_config(ROOT / "configs" / name)["drone"])
     assert (c.move, c.survey, c.inspection, c.wait, c.inspection_steps) == (1, 1, 3, 1, 2)
+    assert c.inspectors == (1,)  # yalnız B (D-054)
 
 
 @pytest.mark.parametrize("bad", [0, -1, 1.5, True])
 def test_config_rejects(bad):
     with pytest.raises(ValueError):
-        DroneConfig.from_dict({"energy": dict(move=bad, survey=1, inspection=3, wait=1), "inspection_steps": 2})
+        DroneConfig.from_dict({"energy": dict(move=bad, survey=1, inspection=3, wait=1), "inspection_steps": 2, "inspectors": [1]})
+
+
+@pytest.mark.parametrize("bad", [[2], [1, 0], [1, 1]])
+def test_config_rejects_unknown_inspectors(bad):
+    raw = load_config(ROOT / "configs" / "debug.yaml")["drone"]
+    with pytest.raises(ValueError):
+        DroneConfig.from_dict({**raw, "inspectors": bad})
 
 
 def test_routes_mirror_each_other():
@@ -110,22 +119,31 @@ def test_single_step_costs(action, energy):
 
 def test_inspection_takes_two_steps_and_three_units():
     f = flight()
-    assert f.step([IN, WT])[0] == []
-    assert f.valid_actions(0) == [IN]
-    shots, _ = f.step([IN, WT])
-    assert [(s.t, s.drone, s.mode, s.y, s.x) for s in shots] == [(1, 0, INSPECTION, 0, 7)]
-    assert f.drones[0].battery == 51
-    assert SV in f.valid_actions(0)
+    assert f.step([WT, IN])[0] == []
+    assert f.valid_actions(1) == [IN]
+    shots, _ = f.step([WT, IN])
+    assert [(s.t, s.drone, s.mode, s.y, s.x) for s in shots] == [(1, 1, INSPECTION, 0, 8)]
+    assert f.drones[1].battery == 51
+    assert SV in f.valid_actions(1)
+
+
+def test_only_the_drone_with_the_sensor_inspects():
+    f = flight()
+    assert IN not in f.valid_actions(0) and IN in f.valid_actions(1)
+    with pytest.raises(ValueError):
+        f.step([IN, WT])
+    both = Flight(H, W, replace(CFG, inspectors=(0, 1)), 3)  # özdeş drone kontrolü
+    assert IN in both.valid_actions(0) and IN in both.valid_actions(1)
 
 
 def test_detour_costs_own_coverage():
     """Her ek harcama, planın sonundan taranmadan kalan yer olarak çıkar."""
     home = [home_tasks(H, W, i, 3) for i in (0, 1)]
     f = flight()
-    extra = [Task(INSPECTION, home[0][2].y, home[0][2].x)] * 2  # 6 birim
-    shots, _ = fly(f, [home[0][:3] + extra + home[0][3:], home[1]])
-    assert f.done and covered_by(shots, 0, H, W).sum() < H * W // 2
-    assert covered_by(shots, 1, H, W).sum() == H * W // 2
+    extra = [Task(INSPECTION, home[1][2].y, home[1][2].x)] * 2  # 6 birim
+    shots, _ = fly(f, [home[0], home[1][:3] + extra + home[1][3:]])
+    assert f.done and covered_by(shots, 1, H, W).sum() < H * W // 2
+    assert covered_by(shots, 0, H, W).sum() == H * W // 2
 
 
 def test_survey_allowed_in_other_zone():
@@ -162,7 +180,10 @@ def test_battery_limits(spare, allowed):
     f = flight()
     place(f, 0, (5, 3))  # üs (0, 7): kuzey ve doğu yaklaştırır
     f.drones[0].battery = 9 + spare
-    assert set(f.valid_actions(0)) == allowed
+    assert set(f.valid_actions(0)) == allowed - {IN}  # A'da sensör yok
+    place(f, 1, (5, 4))  # üs (0, 8)
+    f.drones[1].battery = 9 + spare
+    assert set(f.valid_actions(1)) == allowed
 
 
 def test_mask_ignores_other_drone_position():

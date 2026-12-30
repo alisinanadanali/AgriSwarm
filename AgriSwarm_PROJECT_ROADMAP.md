@@ -1,7 +1,7 @@
 # AgriSwarm — Iteratif Araştırma ve Geliştirme Roadmap'i
 
 > **Proje:** Adaptive Crop Health Monitoring with Cooperative Multi-Agent PPO  
-> **Sürüm:** 0.4 — araştırma taslağı (değişiklikler ve açık varsayımlar: §11)  
+> **Sürüm:** 0.5 — araştırma taslağı (değişiklikler ve açık varsayımlar: §11)  
 > **Amaç:** Bataryaları birlikte tarlayı ancak bir kez taramaya yeten iki multispektral drone'un, geçmişe göre şaşırtıcı bir gözlemde takımın tarama planını hangi bilgi için bozacağını (ayrıntılı inceleme, çağrı, çağrıya cevap, taranmamış yere yönelme) belirsizlik altında modellemek.  
 > **Yaklaşım:** Tam ortak çıkarlı stokastik oyun (kısmi gözlemli takım problemi), CTDE, ortak ödül ve merkezi critic içeren MAPPO. Genel toplamlı ödül yalnız kontrol seçeneğidir.  
 > **Hedef çıktı:** Tekrarlanabilir bir MARL deneyi, görsel simülasyon, GitHub araştırma deposu ve LinkedIn'de anlatılabilir sonuçlar.
@@ -56,7 +56,7 @@ Benden açık onay gelmedikçe sonraki göreve geçme.
 
 İki drone aynı tarlayı tarar. Bölge sahipliği yoktur; sol ve sağ yarı yalnız **başlangıç yönünü** belirler ve iki drone her yeri tarayabilir. Bataryaları birlikte tarlayı **ancak bir kez** Survey ile taramaya ve üsse dönmeye yeter. İncelemeye veya yardıma giden her birim enerji, o uçuşta taranmadan kalan yerdir; bu yerler sonraki uçuşta önceliklidir (T03b). Bir drone diğerinin bıraktığı yere gidebilir, fakat bu toplam açığı kapatmaz, yalnız nerede kalacağını seçer.
 
-Drone'lar gerçek bitki sağlığını bilmez. Önceki uçuşların kayıtlı ölçümlerinden bugün için bir beklenti kurar, uçuş sırasında ölçtükçe bir **belief map** (tahmin ve belirsizlik haritası) günceller. Beklentiden sapan bir gözlem, yerinde ayrıntılı incelemeyi, diğer drone'a çağrı göndermeyi veya ikisini birden değerli kılabilir. Diğer drone çağrıya cevap vermek zorunda değildir; karar, takım için neyin daha değerli olduğudur.
+Drone'lar gerçek bitki sağlığını bilmez. Önceki uçuşların kayıtlı ölçümlerinden bugün için bir beklenti kurar, uçuş sırasında ölçtükçe bir **belief map** (tahmin ve belirsizlik haritası) günceller. Beklentiden sapan bir gözlem ayrıntılı incelemeyi değerli kılabilir. İnceleme sensörünü yalnız B taşır (D-054): A şüpheli yer için B'yi çağırır; B kendi bulduğunu yerinde inceler. Diğer drone çağrıya cevap vermek zorunda değildir; karar, takım için neyin daha değerli olduğudur.
 
 **Ana araştırma sorusu:** Hangi bilgi, takımın tarama planını bozmaya değer? Şaşırtıcı bir gözlem hangi koşullarda çağrı göndermeyi, diğer drone'un taramasını erteleyip gelmesini ve ilk drone'un onun bıraktığı taraftaki yerlere yönelmesini değerli kılar? Taranmamış yerin bedeli ile olayı kesinleştirmenin değeri bu kararları nasıl değiştirir?
 
@@ -98,6 +98,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Sürpriz ve mekânsal aktarım | Güncelleme öncesi işaretli `z`; seyrek olay karışımı; değişimde sınırlı komşuluk | Onaylı (D-014–D-016) | T02c |
 | Uçuş | Ayrık hareket + ölçüm; eşzamanlı karar; bir episode = bir uçuş | Onaylı (D-017, D-018, D-020) | T03a |
 | Enerji / zaman | Batarya = temel uçuş; yalnız dönüş zorunlu; Inspection 2 adım / 3 enerji | Onaylı (D-018) | T03a |
+| Sensör dağılımı | Survey iki drone'da, Inspection yalnız B'de; özdeş drone'lar kontrol ayarıdır | Onaylı (D-054) | T09b |
 | Çakışma | Çalışma irtifasında aynı hücre yasak; dönüş ayrı irtifada | Onaylı (D-019) | T03a |
 | Uçuş zinciri | Sonu olmayan dizi; rota eksiğin en yoğun olduğu yerden başlar, yönünü seçer | Onaylı (D-020–D-022, D-037) | T03b |
 | Bilgi | Yerel belief; konum, durum ve "taradım" yayını; süreli çağrı onu tetikleyen çekimin ölçümünü taşır | Onaylı (D-023–D-025, D-043, D-045, D-046) | T04/T08b |
@@ -332,6 +333,7 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **Zamanlama varsayımı:** Uçuş sırasında konumla eşlenmiş hızlı bir ön değerlendirme vardır. Sonuç ancak inişten sonra üretiliyorsa çağrıyı bir sonraki sortiye erteleyen **ayrı varyant** tanımlanır. Simülasyon gerçek uçuş veya hastalık tanısı gibi sunulmaz.
 - **Doğrula:** Tensor boyutları sabit; aynı izinli gözlemlere sahip iki farklı gizli gerçeklik eş actor girdisi üretir; bir adımın kararında o adım sonundaki ölçüm yoktur; mesaj kesilince diğer drone'un yerel haritası kendiliğinden değişmez; süresi dolan çağrı düşer; aynı ölçüm iki yoldan gelince bir kez sayılır; değerlendirme haritası actor girdisinde yoktur.
 - **İnceleme:** Çağrı öncesi, sırası ve sonrası için iki drone'un gözlemi ile merkezi state karşılaştırması.
+- **0.5 notu:** A artık yerinde inceleyemez (D-054); A'nın kararı yalnız çağrıdır.
 - **Uygulanan kapsam:** Bilgi ve mesaj katmanı. B'nin üç seçeneği ve A'nın ne zaman çağıracağı politika işidir (T09, T10/T13); çağrıyı sonraki sortiye erteleyen varyant yazılmadı.
 - **Durum:** Onaylandı (D-023–D-025).
 
@@ -389,11 +391,17 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **Doğrula:** Gizli haritaya erişmez; beklenen kazanç sayısal hata payı içinde negatif değildir; elle kurulmuş kabul ve ret örneklerinde beklenen kararı verir; planlı Survey'in hemen göreceği hücreye ek değer yazmaz; aynı seed ve bütçeyle T07 karşılaştırması.
 - **İnceleme:** Bir çağrının kabul, bir çağrının ret hesabı adım adım. Onay verilirse §5'teki 2 × 2 matrisin küçük pilotu burada koşulabilir; pilot diye etiketlenir ve T14 protokolünün yerine geçmez.
 
+#### [x] T09b — İnceleme sensörü yalnız B'de (0.5)
+- **Karar:** D-054; kod öncesi ölçüm ve yan yollar `docs/PROGRESS.md`'de.
+- **Kod:** Config'te `inspectors`; A'nın Inspection eylemi maskede kapalıdır. Beklenen değer politikasında A, incelemeye değer her hücre için çağırır; B cevabı eskisi gibi hesaplar. Eşik politikası çağrı yapmaz, B yalnız kendi gördüğünü inceler.
+- **Doğrula:** A inceleyemez; `[0, 1]` ayarı T09 sonuçlarını aynen verir.
+- **İnceleme:** Bir kabul ve bir ret hesabı (`scripts/show_answers.py`).
+
 ### Faz III — MARL'yi küçük parçalarla inşa et
 
 #### [ ] T10 — Actor/critic ağları ve model sözleşmesi
 - **Sor:** MLP ile mi başlayalım, harita için CNN gerekli mi? Actor'lar ayrı ağlar mı? Ortak getiriyi tahmin eden merkezi critic'in girdisi nasıl küçültülsün?
-- **Kod:** Actor girdisi: yerel belief penceresi, dondurulmuş beklentiden sapma, batarya ve tarlada kalan taranmamış yer, ulaşmış mesajlar ve **mesaj maskesi**. Çıktı: logits + geçerli eylem maskesi. Critic girdisi: iki yerel gözlem ve izinli merkezi state; tek ortak getiriyi tahmin eder. İlk aşamada A'nın bildirimi otomatik ve sınırlıdır, yalnız yardım ve inceleme kararları öğrenilir. İlk öneri: ayrı, küçük MLP'ler; paylaşımlı ağ sonraki ablasyon.
+- **Kod:** Actor girdisi: yerel belief penceresi, dondurulmuş beklentiden sapma, batarya ve tarlada kalan taranmamış yer, ulaşmış mesajlar ve **mesaj maskesi**. Çıktı: logits + geçerli eylem maskesi. Critic girdisi: iki yerel gözlem ve izinli merkezi state; tek ortak getiriyi tahmin eder. İlk aşamada A'nın bildirimi otomatik ve sınırlıdır, yalnız yardım ve inceleme kararları öğrenilir. İlk öneri: ayrı, küçük MLP'ler; paylaşımlı ağ sonraki ablasyon. Drone'lar özdeş değildir (D-054); ağ paylaşılırsa girdiye sensör rolü eklenmelidir.
 - **Doğrula:** Batch/tensor boyutu, maskelenmiş olasılık, mesaj yokken girdinin tanımlı kalması, value çıktısı, finite değer/gradient; execution sadece actor ile çalışır.
 - **İnceleme:** Ağ şeması, parametre sayısı ve tek forward-pass çıktısı.
 
@@ -404,7 +412,7 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **İnceleme:** Merkezileştirilmiş critic ile yerel actor güncellemesini ve tensor akışını formüllerle açıkla.
 
 #### [ ] T12 — Training loop ve ilk smoke run
-- **Sor:** Kısa CPU smoke eğitim bütçesi ve checkpoint sıklığı? Loglama yöntemi?
+- **Sor:** Eğitim hangi gridde? (T09b: 16 × 12'de yardımın ölçülebilir katkısı yok.) Kısa CPU smoke eğitim bütçesi ve checkpoint sıklığı? Loglama yöntemi?
 - **Kod:** Seed, config, rollout, optimizer, checkpoint ve log döngüsü; her agent'ın ödül bileşenleri ile çağrı/karar olayları ayrı kaydedilir.
 - **Doğrula:** Birkaç kısa rollout/update tamamlanır; loss/gradient finite; checkpoint yükleme ve actor-only replay çalışır. Uzun eğitime geçilmez.
 - **İnceleme:** Gerçek smoke run logları ve ölçülen adım/saniye (T14 bütçesinin girdisi). Birkaç update'in başarısını öğrenme kanıtı olarak sunma.
@@ -419,7 +427,7 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 
 #### [ ] T14 — Deney protokolünü dondur
 - **Sor:** Seed sayısı ve held-out parsel/tarih kümesi? Tek değişkenli kontrollerin değerleri ve sırası? CPU bütçesi ve adil örnek bütçesi?
-- **Kod:** Deney manifesti, sabit değerlendirme senaryoları, config snapshot, ortak metrikler. Karar anından dallanan **eşleştirilmiş kollar**: aynı durum kaydından A'nın merkez incelemesi sabit tutulur; bir kolda B yardım eder, diğerinde kendi fırsatını izler. Gürültü uçuş, hücre, zaman, sensör ve ölçüm kimliğiyle eşlenir, rastgele sayı tüketim sırasına bağlanmaz.
+- **Kod:** Deney manifesti, sabit değerlendirme senaryoları, config snapshot, ortak metrikler. Karar anından dallanan **eşleştirilmiş kollar**: aynı durum kaydından ve aynı çağrıdan başlanır; bir kolda B yardım eder, diğerinde kendi fırsatını izler. Gürültü uçuş, hücre, zaman, sensör ve ölçüm kimliğiyle eşlenir, rastgele sayı tüketim sırasına bağlanmaz.
 - **Doğrula:** Train/validation/test parselleri ayrı, tarih pencereleri örtüşmez; bütün yöntemler aynı dış etiketle ölçülür; aynı çevre adım bütçesi; iki kolda aynı kimlikli ölçüm aynı gürültüyü alır; uygulanamaz yardımlar gönüllü ret sayılmaz.
 - **İnceleme:** Kullanıcı uzun koşunun planını ve kaynak maliyetini onaylar. Protokol sonradan güncellenirse bu açıkça kaydedilir.
 
@@ -631,6 +639,10 @@ Künyeler DOI kayıtlarından, içerik notları özetlerden alınmıştır; tam 
 ---
 
 ## 11. Revizyon kaydı
+
+### 0.5 — 2026-12-30 — inceleme sensörü yalnız B'de
+
+Kullanıcı kararıyla (D-054). T09'da özdeş drone'lar büyük gridde 121 çağrının hiçbirini kabul etmedi: bulanın yerinde incelemesi hep daha ucuzdu. Artık A yalnız tarar ve çağırır; B, çağrı ile ertelediği tarama arasında seçer. Ödül, batarya ve mesaj kuralları değişmedi. T09'un ölçümleri özdeş drone'larla yapılmıştır; `inspectors: [0, 1]` ile yinelenebilir. H3 bundan sonra yalnız B'nin Survey/Inspection seçimini sınar.
 
 ### 0.4 — 2026-12-29 — ortak çıkarlı takım oyunu
 

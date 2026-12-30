@@ -97,8 +97,8 @@ def test_floor_only_skips_cells_that_cannot_pass_it():
 # --- politikalar ---
 
 
-def ready(name, shots=(), pos=(5, 5), drone=0):
-    env = AgriSwarmEnv(RAW)
+def ready(name, shots=(), pos=(5, 5), drone=0, inspectors=(1,)):
+    env = AgriSwarmEnv({**RAW, "drone": {**RAW["drone"], "inspectors": inspectors}})
     env.reset(seed=1)
     view, own = env.info.views[drone], env.flight.drones[drone]
     view.belief = belief()
@@ -159,14 +159,25 @@ def test_help_is_accepted_nearby_and_refused_far_away_or_without_a_reason():
     assert not calm.go and calm.cells == () and plan == []
 
 
-def test_a_drone_calls_only_for_what_it_will_not_inspect_itself():
+def test_the_drone_without_the_sensor_calls_for_every_cell_worth_a_look():
     p, view, own = ready("value", [survey((5, 5), 0.6)])
+    mask = np.ones(len(Action))
+    assert p.wants_call(view, own, (5, 5)) and p._next(view, own, mask) != Action.INSPECT and p.plan == []
+    calm, view, own = ready("value", [survey((5, 5), 0.15)])
+    assert not calm.wants_call(view, own, (5, 5))
+    b, view, own = ready("value", [survey((5, 5), 0.6)], drone=1)
+    own.battery = 1  # kendisi yapamaz, ama A'nın sensörü yok
+    assert not b.wants_call(view, own, (5, 5))
+
+
+def test_identical_drones_call_only_for_what_they_will_not_inspect_themselves():
+    p, view, own = ready("value", [survey((5, 5), 0.6)], inspectors=(0, 1))
     assert not p.wants_call(view, own, (5, 5))  # kendisi inceleyecek
     own.battery = 1  # eve ancak döner
     assert p.wants_call(view, own, (5, 5))
     view.other = view.other._replace(status=LANDED)
     assert not p.wants_call(view, own, (5, 5))
-    p, view, own = ready("value", [survey((5, 5), 0.15)])
+    p, view, own = ready("value", [survey((5, 5), 0.15)], inspectors=(0, 1))
     own.battery = 1
     assert not p.wants_call(view, own, (5, 5))
 
@@ -194,5 +205,6 @@ def test_flights_obey_the_mask_and_land(policy):
                 env.reset()
             fly(env, crew)
             assert all(d.status == LANDED for d in env.flight.drones)
-            inspected += sum(len(p.inspected) for p in crew)
+            assert not crew[0].inspected  # A'da sensör yok
+            inspected += len(crew[1].inspected)
     assert inspected > 0

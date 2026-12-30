@@ -1,7 +1,8 @@
 """İnceleyen karşılaştırma politikaları (T09): sabit eşik ve beklenen değer. Öğrenme yoktur.
 
 İkisi de temel şerit rotasını uçar, yalnız kendi ``LocalView``'unu kullanır ve incelemeleri bitince
-rotasına döner.
+rotasına döner. Inspection sensörü olmayan drone (A, D-054) yalnız tarar; beklenen değer
+politikasında incelemeye değer bulduğu yer için ötekini çağırır.
 
 Eşik (B2b): son çekimde |z| eşiği aşan hücreyi ve dört komşusunu inceler; bedele bakmaz (D-051).
 
@@ -33,13 +34,17 @@ HELP_RADIUS = 2  # yardımda, çağrılan hücrenin çevresinde bakılan adaylar
 class _InspectingStrip(StripPolicy):
     """Şerit rotası + sıradaki incelemeler. Alt sınıf ``_plan`` ile hücre seçer."""
 
+    @property
+    def can_inspect(self) -> bool:
+        return self.drone in self.cfg.inspectors
+
     def start(self, view: LocalView, own: Drone) -> None:
         super().start(view, own)
         self.plan: list[tuple[int, int]] = []
         self.inspected: set[tuple[int, int]] = set()
 
     def _next(self, view: LocalView, own: Drone, mask: np.ndarray) -> Action:
-        if not self.plan:
+        if self.can_inspect and not self.plan:
             self.plan = self._plan(view, own)
         if self.plan:
             a = around_base(steer(own.pos, Task(INSPECTION, *self.plan[0])), own, mask)
@@ -163,12 +168,14 @@ class ValuePolicy(_InspectingStrip):
         return list(chosen) if self.answers[-1].go else []
 
     def wants_call(self, view, own, cell) -> bool:
-        """İnceleme oradaki bir drone için değerli, ama kendisi yapmayacak (yol veya enerji yüzünden)."""
-        if view.other.status != WORKING or self.plan or cell in self.inspected:
+        """İnceleme oradaki bir drone için değerli, ama kendisi yapmayacak (sensör, yol veya enerji yüzünden)."""
+        if 1 - self.drone not in self.cfg.inspectors or view.other.status != WORKING or self.plan or cell in self.inspected:
             return False
         c, far = self.cfg, distance(own.pos, cell)
         worth = float(self._values(view, [cell], self.price * c.inspection)[0])
         if worth <= self.price * c.inspection:
             return False
+        if not self.can_inspect:
+            return True
         need = c.inspection + c.move * (far + distance(cell, own.base))
         return worth <= self.price * (c.inspection + c.move * far) or need > own.battery

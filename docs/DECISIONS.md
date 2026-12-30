@@ -425,3 +425,11 @@
 - Gerekçe: İki drone aynı işi yaptığından yerinde inceleme çoğu zaman daha ucuzdur.
 - Etkilenen config/dosya: `src/agriswarm/policies/decision.py`, `src/agriswarm/policies/baselines.py` (`fly`)
 - Geçerlilik / yeniden gözden geçirme koşulu: **Uygulama yorumu:** her çekimde çağırmamak için, hücre orada duran bir drone için incelemeye değer olmalıdır. Gelen, çağıranın o hücreleri incelemeyeceğini varsayar. Yardımı anlamlı kılacak bir değişiklik T10'dan önce kullanıcıya sorulur.
+
+### D-054 | 2026-12-30 | T09b
+- Karar: İnceleme sensörünün dağılımı
+- Kullanıcının seçimi: Inspection sensörü yalnız B'dedir; A tarar ve çağırır
+- Alternatif: Özdeş drone'lar (büyük gridde 121 çağrının hiçbiri kabul edilmedi)
+- Gerekçe: "Gideyim mi, taramama devam mı edeyim?" sorusu B için gerçek bir karar olur. Ön ölçümde B 97 çağrının 22'sini kabul etti; her çağrıya gitmek −49 ± 21 kaybettirdi. Yardımın kendi katkısı (+7 ± 5) kanıtlanmış değildir.
+- Etkilenen config/dosya: `configs/*.yaml` (`drone.inspectors`), `src/agriswarm/env/drone.py`, `src/agriswarm/policies/decision.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: D-053'ün "iki drone da yerinde inceler" bölümünün yerine geçer. `inspectors: [0, 1]` eski davranışı aynen verir. 16 × 12 gridde yardımın katkısı ölçülemedi; eğitim gridi T12'de sorulur.

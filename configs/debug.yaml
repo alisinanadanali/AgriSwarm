@@ -26,6 +26,7 @@ sensor:                # simülasyon varsayımı; fiziksel kalibrasyon değildir
 drone:                 # batarya burada yazılmaz: temel uçuşun enerjisine eşittir (D-018)
   energy: {move: 1, survey: 1, inspection: 3, wait: 1}
   inspection_steps: 2  # diğer eylemler 1 adım
+  inspectors: [1]      # yakından inceleyebilen drone'lar; 0: A, 1: B (D-054). [0, 1]: özdeş drone kontrolü
 
 observation:           # drone'un bildikleri ve mesajlar (T04)
   window_radius: 6     # 13 x 13 ayrıntılı pencere; komşu aktarımının menzili (D-016)

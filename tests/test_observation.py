@@ -257,10 +257,10 @@ def test_replaced_calls_still_deliver_their_measurements():
 
 def test_a_call_carries_a_single_cell_after_an_inspection():
     w = World()
-    w.step(IN, WT)
-    inn, _ = w.step(IN, WT)
-    w.step(WT, WT, (w.info.make_call(0, inn[0]), None))
-    b = w.info.views[1].belief
+    w.step(WT, IN)
+    _, inn = w.step(WT, IN)
+    w.step(WT, WT, (None, w.info.make_call(1, inn[0])))
+    b = w.info.views[0].belief
     assert b.count.sum() == 1 and not b.covered.any()
 
 

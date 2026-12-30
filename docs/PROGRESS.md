@@ -270,3 +270,26 @@
 - Açık sorunlar: (1) Beklenen değer politikasının tam taramadan iyi olduğu bu örnekle gösterilemedi (olaylı 12 tarlanın 5'inde kazandı). (2) İki drone özdeş olduğundan yardım büyük gridde değer üretmiyor; T10'dan önce kullanıcıya sorulur. (3) Komşu hücrelerin riskindeki azalma sayılmaz.
 - Sıradaki görev: Yardımın değeri hakkında karar, sonra T10 — Actor/critic ağları
 - Kullanıcı onayı: Onaylandı (2026-12-30), commit + push
+
+## T09b — İnceleme sensörü yalnız B'de
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-054
+- Değiştirilen dosyalar: `configs/*.yaml`, `src/agriswarm/env/drone.py`, `src/agriswarm/policies/decision.py`, `scripts/show_answers.py`, `tests/test_drone.py`, `tests/test_decision.py`, `tests/test_observation.py`, `tests/test_parallel_env.py`, belgeler
+- Çalıştırılan komutlar: `.venv/Scripts/python.exe -m pytest <dosya>` (paralel); `scripts/show_answers.py --config configs/debug.yaml --fields 60`; `scripts/demo_help.py` ve `scripts/plot_flight.py` (experiment)
+- Test sonucu (gerçek): 386 passed. Ayrıca yeni kod, kod öncesi ölçüm betiğiyle 185 uçuşta karşılaştırıldı (ödül, çağrı ve kabul sayısı): fark yok.
+- Kod öncesi ölçüm (experiment; kullanılmamış 16 olaylı + 8 olaysız tarla, tek uçuş; ağırlıklı ödül farkı ± standart hata; geçici betik, depoda değildir):
+
+| Kural | Tam taramaya göre | Çağrısız hâle göre |
+|---|---:|---:|
+| Özdeş drone'lar (T09) | −1,2 ± 20,9 | – |
+| Yalnız B inceler, çağrı yok | +18,1 ± 10,4 | – |
+| Yalnız B inceler, çağrıyı tartar (seçilen) | +24,8 ± 8,4 | +6,7 ± 5,0 |
+| B eski çağrıları da hatırlar | +18,2 ± 10,7 | +0,1 ± 10,0 |
+| Yan yol: B her çağrıya gider | −31,1 ± 19,9 | −49,2 ± 20,7 |
+| Yan yol: A her çekimde çağırır | +28,0 ± 8,6 | +9,9 ± 5,6 |
+
+- Yardım: 97 çağrının 22'si kabul edildi, 24 uçuşun 5'inde. Yardım görülen 4 olaylı uçuşun üçünde 79–98 puan kazandırdı, birinde 101 puan kaybettirdi.
+- Küçük grid (60 olaylı + 30 olaysız): yardımın katkısı −0,2 ± 0,2; T09 kuralı tam taramaya göre −2,6 ± 0,8, yeni kural −1,1 ± 0,4.
+- Açık sorunlar: (1) Yardımın ortalamada kazandırdığı kanıtlanmadı. (2) T09'a üstünlük büyük ölçüde tek tarladan gelir (seed 110138: A 106 hücre inceledi, 94 olay hücresinin 72'si taranmadı); olaylı tarlalarda ortanca fark +3. (3) Küçük grid yardımı öğretmeye uygun görünmüyor; T12'de sorulur.
+- Sıradaki görev: T10 — Actor/critic ağları
+- Kullanıcı onayı: Onaylandı (2026-12-30), commit + push
