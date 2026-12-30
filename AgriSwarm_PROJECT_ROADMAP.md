@@ -377,9 +377,9 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **Doğrula:** Yan yollar ölçülür: olaysız yerde inceleme, aynı hücreyi yineleme, yeri bilerek bekletme, hiç inceleme yapmama, her çağrıya gitme. Ağırlıklar doğrulama seed'lerinde seçilir.
 - **İnceleme:** Aynı tarlalarda tam tarama, seçici inceleme ve her çağrıya gitme karşılaştırması.
 
-#### [ ] T08d — Baseline'ların ve replay senaryosunun yenilenmesi (0.4)
+#### [x] T08d — Baseline'ların ve replay senaryosunun yenilenmesi (0.4)
 - **Not:** Kendi yarısını bitirenin öteki yarıya geçmesi T08b'de eklendi; yeni dönüş kuralı bunu gerektiriyordu.
-- **Kod:** Şerit ve varyans politikaları bütün tarladaki taranmamış yeri görür: kendi tarafı bitince veya diğeri ayrılınca onun bıraktığı yere gidebilir. Yardım senaryosu yeni kurallara uyarlanır.
+- **Kod:** İki politika da kendi tarafı bitince öteki tarafa geçer. Varyans politikası baştan bütün tarladan seçer ve diğerine daha yakın yeri ona bırakır; böylece diğeri ayrılınca bıraktığı yere gidebilir. Şerit sabit karşılaştırma olarak kalır. Yardım senaryosu yeni kurallara uyarlanır.
 - **Doğrula:** T07 testlerinin yeni kurala göre karşılıkları; T07 tablosu yeniden ölçülür.
 - **İnceleme:** Eski ve yeni tablo yan yana. T09'dan önce değişim modelinin yanlış alarmları kullanıcıya ayrıca sorulur.
 
@@ -599,7 +599,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041, 0.4 revizyonu D-042–D-044, T08b kararları D-045–D-046 ile kapandı. İlk eksik görev **T08d**'dir; yalnız §4'teki T08d kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041, 0.4 revizyonu D-042–D-044, T08b kararları D-045–D-046 ile kapandı. İlk eksik görev **T09**'dur; yalnız §4'teki T09 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 

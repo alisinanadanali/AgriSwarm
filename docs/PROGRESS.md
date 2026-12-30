@@ -228,3 +228,26 @@
 - Açık sorunlar: (1) Her çekimi çağrıyla göndermek bedavadır: uçuş başına 560 çağrıyla iki drone da bütün tarlanın ölçümünü bilir (çağrısız %50). Ödülü değiştirmez, ama Ç4 (tam paylaşım) kolundan farkı siler. (2) 5 hücrelik incelemenin olaylı tarladaki sonucu belirsizdir; eğitimde taranmayan yer izlenmelidir. (3) Örnek küçüktür.
 - Sıradaki görev: T08d — Baseline'ların ve replay senaryosunun yenilenmesi
 - Kullanıcı onayı: Onaylandı (2026-12-30), commit + push
+
+## T08d — Baseline'ların ve replay senaryosunun yenilenmesi
+- Durum: Tamamlandı
+- Onaylanan parametreler: Yeni karar yok (D-042'nin uygulanması)
+- Değiştirilen dosyalar: `src/agriswarm/policies/baselines.py`, `scripts/demo_help.py`, `tests/test_baselines.py`, `tests/test_visualization.py`, belgeler
+- Çalıştırılan komutlar: `.venv/Scripts/python.exe -m pytest <dosya>` (paralel); `scripts/compare_baselines.py --config configs/experiment.yaml --fields 4 --flights 2` ve `--fields 16`; `scripts/demo_help.py --config configs/experiment.yaml --seed 44`
+- Test sonucu (gerçek): 358 passed. "A, B'nin taradığını yinelemez" testi bütün tarlayı kapsayan yeni bir testle değiştirildi; gösterim seed'i 3 yerine 12 oldu.
+- T07 tablosu, yeni ortam ve ödülle (experiment, seed 100000'den başlayarak, 2 uçuş, uçuş başına ortalama; ödül T07'dekiyle aynı ölçekte değildir):
+
+| Politika | Tarla | Taranan | Karar | Bilgi | Ceza | Ödül | Kaçan / olay | Yanlış alarm |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| random | 4 | %10,1 | 58,0 | 45,6 | 315,8 | −234,9 | 7,1 / 13,6 | 7,0 |
+| strip | 4 | %100 | 73,5 | 153,1 | 0 | 203,8 | 2,8 / 13,6 | 35,2 |
+| variance | 4 | %97,0 | 58,1 | 149,0 | 7,2 | 177,1 | 3,9 / 13,6 | 39,4 |
+| random | 16 | %9,7 | 28,1 | 30,0 | 318,3 | −282,9 | 18,8 / 22,1 | 5,0 |
+| strip | 16 | %100 | 86,8 | 167,5 | 0 | 231,5 | 9,9 / 22,1 | 34,8 |
+| variance | 16 | %97,0 | 83,3 | 163,1 | 7,2 | 216,5 | 10,1 / 22,1 | 36,7 |
+
+- Yardım senaryosu (10 deney tarlası, 7'sinde çağrı çıktı): "her çağrıya git" − "hiç gitme" ortak ödülde −17,6 ± 10,2; çağrı çıkan 7 tarlanın 6'sında kayıp. Taranmayan yer ortalama 324 / 96 hücre. Hiçbir tarlada iki drone aynı çekimi yapmadı.
+- Kural seçimi (8 tarla × 2 uçuş, B her çağrıya gider): A bütün tarladan seçince ikinci uçuşta kalan yer 786'dan 556 hücreye indi. "Diğeri ayrılınca en yakın işe geç" kuralı şeride belirgin kazanç sağlamadı, eklenmedi.
+- Açık sorunlar: (1) Bütün tarla kuralı iki drone da onu uçurunca çalışır; diğeri şerit uçarsa küçük tarlada 60 hücre boş kalır. (2) Varyans politikası yardımsız uçuşta da 96 hücre bırakır. (3) Örnek küçüktür.
+- Sıradaki görev: T09 — Eşik ve beklenen karar değeri politikaları
+- Kullanıcı onayı: Onaylandı (2026-12-30), commit + push

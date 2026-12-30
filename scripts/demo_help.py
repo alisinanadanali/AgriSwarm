@@ -1,10 +1,10 @@
-"""T08 inceleme çıktısı: aynı tarla, aynı çağrı, iki uçuş (B gider / B gitmez).
+"""T08/T08d inceleme çıktısı: aynı tarla, aynı çağrı, iki uçuş (B gider / B gitmez).
 
-ELLE YAZILMIŞ SENARYODUR, politika değildir ve yardımın değdiğini göstermez. A, son çekimde olay
-olasılığı 0,9'u geçtikçe çağırır (sayı sınırı yok) ve rotasına devam eder. B ya her yeni çağrıya
-gider (çağrılan hücre ve dört komşusuna Inspection; gidiş ve dönüşte A'nın taranmamış şeridine
-Survey) ya da hiç gitmez. "Taradım" yayını A'ya ulaşır ve A orayı atlar. İkisi de kalan zamanda
-kendi şerit rotasını uçar.
+ELLE YAZILMIŞ SENARYODUR, politika değildir ve yardımın değdiğini göstermez. İki drone da
+varyans politikasıyla tarar: en belirsiz yeri seçer, diğerine daha yakın yeri ona bırakır; biri
+uzaklaşırsa diğeri onun bıraktığı yere geçebilir. A, son çekimde olay olasılığı 0,9'u geçtikçe
+çağırır (sayı sınırı yok). B ya her yeni çağrıya gider (çağrılan hücre ve dört komşusuna
+Inspection; gidiş ve dönüşte yakındaki taranmamış şeride Survey) ya da hiç gitmez.
 
 Kullanım:
     python scripts/demo_help.py --config configs/experiment.yaml --seed 44
@@ -19,13 +19,13 @@ from agriswarm.config import load_config
 from agriswarm.env.drone import Action, Task, distance, steer
 from agriswarm.env.parallel_env import AGENTS, AgriSwarmEnv
 from agriswarm.env.sensor import INSPECTION, SURVEY
-from agriswarm.policies.baselines import StripPolicy, around_base
+from agriswarm.policies.baselines import VariancePolicy, around_base
 from agriswarm.visualization import Recorder, episode, save
 
 CALL_PROB = 0.9  # yalnız gösterim eşiği
 
 
-class DemoHelper(StripPolicy):
+class DemoHelper(VariancePolicy):
     """B: ``go`` ise her yeni çağrıya gider; yolda A'nın taranmamış şeridini Survey ile tarar.
 
     Bir incelemeyi yarıda bırakmaz; o sırada gelen çağrıların en yenisine sonra bakar.
@@ -79,7 +79,7 @@ class DemoHelper(StripPolicy):
     def _strip(self, view, target, start) -> list[Task]:
         """``start``tan ``target``a giderken A'dan önce varılacak çekimler; tek şerit seçilir.
 
-        A'nın temel rotasını sırayla uçtuğu varsayılır; rota ve son yayınlanan yeri bilinir.
+        A'nın temel rotasını sırayla uçtuğu varsayılır (yaklaşık); yalnız son yayınlanan yeri bilinir.
         """
         pos, t, due = view.other.pos, 0, {}
         for k in self.other_tasks[::-1]:
@@ -114,7 +114,7 @@ def fly(env: AgriSwarmEnv, seed: int, go: bool) -> dict:
     obs, _ = env.reset(seed=seed)
     rec = Recorder(env, "B gider" if go else "B gitmez")
     args = [(i, env.shape, env.drone, env.sensor) for i in (0, 1)]
-    crew = StripPolicy(*args[0]), DemoHelper(*args[1], go=go, log=lambda *e: rec.event(1, *e))
+    crew = VariancePolicy(*args[0]), DemoHelper(*args[1], go=go, log=lambda *e: rec.event(1, *e))
     drones, views = env.flight.drones, env.info.views
     for p, v, d in zip(crew, views, drones):
         p.start(v, d)

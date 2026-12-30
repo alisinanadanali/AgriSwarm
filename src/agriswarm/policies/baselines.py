@@ -8,7 +8,7 @@ from typing import Sequence
 
 import numpy as np
 
-from agriswarm.env.drone import MOVES, Action, Drone, DroneConfig, Task, distance, gap_first_route, home_tasks, steer
+from agriswarm.env.drone import MOVES, WORKING, Action, Drone, DroneConfig, Task, distance, gap_first_route, home_tasks, steer
 from agriswarm.env.observation import LocalView
 from agriswarm.env.parallel_env import AGENTS, AgriSwarmEnv, StepRecord
 from agriswarm.env.sensor import SURVEY, SensorConfig
@@ -34,10 +34,10 @@ def around_base(a: Action, own: Drone, mask: np.ndarray) -> Action:
 
 
 class _SweepPolicy:
-    """Çekim listesinden sıradaki hedefe giden politika. Önce başladığı yarı, bitince öteki."""
+    """Çekim listesinden sıradaki hedefe giden politika. Varsayılan sıra: başladığı yarı, bitince öteki."""
 
     def __init__(self, drone: int, shape: tuple[int, int], cfg: DroneConfig, sensor: SensorConfig):
-        self.cfg, self.footprint = cfg, sensor.footprint[SURVEY]
+        self.drone, self.cfg, self.footprint = drone, cfg, sensor.footprint[SURVEY]
         self.noise_var = sensor.sigma[SURVEY] ** 2
         self.tasks = home_tasks(*shape, drone, self.footprint)
         # Sondan başa: diğerinin en son varacağı yerden başlar
@@ -52,11 +52,14 @@ class _SweepPolicy:
         return a[t.y - r : t.y + r + 1, t.x - r : t.x + r + 1]
 
     def _open(self, view: LocalView, own: Drone) -> list[Task]:
+        """Sıradaki hedefin seçileceği çekimler."""
+        return self._fits(self.tasks, view, own) or self._fits(self.other_tasks, view, own)
+
+    def _fits(self, tasks: Sequence[Task], view: LocalView, own: Drone) -> list[Task]:
         """Taranmamış yeri olan ve bataryanın gidip dönmeye yettiği çekimler."""
-        scanned, c = view.scanned, self.cfg
+        c = self.cfg
         cost = lambda t: c.move * (distance(own.pos, (t.y, t.x)) + distance((t.y, t.x), own.base)) + c.survey  # noqa: E731
-        fits = lambda ts: [t for t in ts if cost(t) <= own.battery and not self._cells(scanned, t).all()]  # noqa: E731
-        return fits(self.tasks) or fits(self.other_tasks)
+        return [t for t in tasks if cost(t) <= own.battery and not self._cells(view.scanned, t).all()]
 
     def act(self, view: LocalView, own: Drone, mask: np.ndarray) -> Action:
         if mask.sum() == 1:
@@ -121,7 +124,17 @@ class VariancePolicy(_SweepPolicy):
 
     Doğrudan ölçüm varyansını kullanır; bu varyans ölçülen değere bağlı değildir, politika bu
     yüzden sürprize tepki vermez. Eşitlikte rotadaki ilk çekim seçilir.
+
+    Baştan bütün tarladan seçer. Uçan diğer drone'un son yayınlanan yerine daha yakın çekimler ona
+    kalır; diğeri uzaklaşırsa bıraktığı yer kendiliğinden buna geçer.
     """
+
+    def _open(self, view, own) -> list[Task]:
+        tasks = self._fits(self.tasks + self.other_tasks, view, own)
+        if view.other.status != WORKING:
+            return tasks
+        mine = lambda t: (distance(own.pos, (t.y, t.x)), self.drone) < (distance(view.other.pos, (t.y, t.x)), 1 - self.drone)  # noqa: E731
+        return [t for t in tasks if mine(t)] or tasks
 
     def _choose(self, tasks, view, own) -> Task:
         var = view.belief.direct.var

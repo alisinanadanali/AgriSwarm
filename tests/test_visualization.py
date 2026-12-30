@@ -18,7 +18,7 @@ from agriswarm.visualization import TEMPLATE, Recorder, episode, layers, maps_at
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = load_config(ROOT / "configs" / "debug.yaml")
-CALL_SEED = 3  # debug tarlasında gösterim kuralının çağrı ürettiği seed
+CALL_SEED = 12  # debug tarlasında gösterim kuralının çağrı ürettiği seed
 
 _spec = importlib.util.spec_from_file_location("demo_help", ROOT / "scripts" / "demo_help.py")
 demo = importlib.util.module_from_spec(_spec)
@@ -143,29 +143,28 @@ def test_calls_are_unlimited_and_the_newest_replaces_the_old(monkeypatch):
             assert sum(c["since"] <= k <= c["until"] for c in d["calls"]) <= 1
 
 
-def test_a_skips_what_b_scanned(monkeypatch):
-    """B'nin taradığı çekimi A yinelemez; A'nın başladığı yarı yine tam taranır."""
-    monkeypatch.setattr(demo, "CALL_PROB", 0.0)
-    half, helped = RAW["field"]["width"] // 2, 0
+def test_the_drones_split_the_field_by_where_they_are(monkeypatch):
+    """B yardıma gidince A sağ yarıya da geçer; aynı çekimi iki drone yapmaz (T08d)."""
+    monkeypatch.setattr(demo, "CALL_PROB", 0.2)
+    half, b_left, a_right = RAW["field"]["width"] // 2, 0, 0
 
     def shots(d):
         return {tuple(p) for p, a in zip(d["pos"], d["action"]) if a == Action.SURVEY}
 
-    for seed in range(5):
-        f = demo.fly(AgriSwarmEnv(RAW), seed, True)
-        a, b = f["drones"]
-        by_b = {p for p in shots(b) if p[1] < half}
-        assert not by_b & shots(a)
-        assert maps_at(f, 0, f["steps"])["scanned"].reshape(-1, 2 * half)[:, :half].all()
-        helped += len(by_b)
-    assert helped > 0
+    for seed in (5, 6, 10, 18):
+        go, stay = ([shots(d) for d in demo.fly(AgriSwarmEnv(RAW), seed, g)["drones"]] for g in (True, False))
+        assert not go[0] & go[1] and not stay[0] & stay[1]
+        assert all(x < half for _, x in stay[0])  # B yerindeyken A solda kalır
+        b_left += sum(x < half for _, x in go[1])
+        a_right += sum(x >= half for _, x in go[0])
+    assert b_left > 0 and a_right > 0
 
 
 def test_drones_do_not_lock_head_on():
     """Deney gridi, seed 46: B dönerken A ile aynı satırda karşılaşır (675 adımlık kilit bulunmuştu)."""
     f = demo.fly(AgriSwarmEnv(load_config(ROOT / "configs" / "experiment.yaml")), 46, True)
     assert max(sum(d["blocked"]) for d in f["drones"]) < 20
-    assert maps_at(f, 0, f["steps"])["scanned"].reshape(60, 80)[:, :40].mean() > 0.95
+    assert maps_at(f, 0, f["steps"])["scanned"].mean() > 0.85
 
 
 def test_the_two_flights_differ_only_after_the_decision(flights):

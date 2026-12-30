@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from agriswarm.config import load_config
-from agriswarm.env.drone import LANDED, Action
+from agriswarm.env.drone import LANDED, WORKING, Action
 from agriswarm.env.parallel_env import AgriSwarmEnv
 from agriswarm.env.sensor import SURVEY
 from agriswarm.policies.baselines import POLICIES, fly, make_policies
@@ -94,6 +94,27 @@ def test_variance_policy_prefers_the_more_uncertain_of_two_equal_trips():
         view.belief.direct.var[:] = 0.005
         view.belief.direct.var[t.y - 1 : t.y + 2, t.x - 1 : t.x + 2] = 0.05
         assert p._choose(near, view, own) == t
+
+
+def test_variance_policy_takes_over_what_the_other_left_behind():
+    """B yakındayken sağdaki iş B'nindir; B uzaklaşınca veya inince A'nın olur (T08d)."""
+    env = AgriSwarmEnv(RAWS["debug"])
+    env.reset(seed=1)
+    a = make_policies("variance", env)[0]
+    own, view = env.flight.drones[0], env.info.views[0]
+    own.pos = (4, 7)
+    a.start(view, own)
+    right = lambda pos, status=WORKING: any(  # noqa: E731
+        t.x >= 8 for t in a._open(replace_other(view, pos, status), own)
+    )
+    assert not right((4, 8))
+    assert right((4, 0))
+    assert right((4, 8), LANDED)
+
+
+def replace_other(view, pos, status):
+    view.other = view.other._replace(pos=pos, status=status)
+    return view
 
 
 def test_policies_do_not_react_to_hidden_values():
