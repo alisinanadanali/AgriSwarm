@@ -433,3 +433,27 @@
 - Gerekçe: "Gideyim mi, taramama devam mı edeyim?" sorusu B için gerçek bir karar olur. Ön ölçümde B 97 çağrının 22'sini kabul etti; her çağrıya gitmek −49 ± 21 kaybettirdi. Yardımın kendi katkısı (+7 ± 5) kanıtlanmış değildir.
 - Etkilenen config/dosya: `configs/*.yaml` (`drone.inspectors`), `src/agriswarm/env/drone.py`, `src/agriswarm/policies/decision.py`
 - Geçerlilik / yeniden gözden geçirme koşulu: D-053'ün "iki drone da yerinde inceler" bölümünün yerine geçer. `inspectors: [0, 1]` eski davranışı aynen verir. 16 × 12 gridde yardımın katkısı ölçülemedi; eğitim gridi T12'de sorulur.
+
+### D-055 | 2027-01-02 | T10
+- Karar: Actor ağının türü
+- Kullanıcının seçimi: MLP, 128 nöronlu iki gizli katman; 8 uçuş eylemi için logit
+- Alternatif: Pencere için CNN (116.120 parametre; ölçümde yaklaşık 3 kat yavaş)
+- Gerekçe: Pencere küçüktür ve drone hep ortasındadır; aynı göreli hücre girdide hep aynı sıradadır.
+- Etkilenen config/dosya: `src/agriswarm/policies/networks.py` (`HIDDEN`, `Actor`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Ölçüm yalnız hız ve boyuttur, öğrenme karşılaştırması değildir. Yol haritasına uygun olarak çağrı otomatiktir; ağın çağrı çıktısı yoktur (T13). Uygulama seçimleri: Tanh, ortogonal başlangıç, actor'ın son katmanı 0,01 kazançla başlar.
+
+### D-056 | 2027-01-02 | T10
+- Karar: Actor'ların paylaşımı
+- Kullanıcının seçimi: A ve B için iki ayrı actor
+- Alternatif: Ortak ağ ve girdiye sensör rolü (drone başına iki kat veri)
+- Gerekçe: İnceleme sensörü yalnız B'dedir (D-054) ve rol gözlemde yazmaz.
+- Etkilenen config/dosya: `src/agriswarm/policies/networks.py`
+- Geçerlilik / yeniden gözden geçirme koşulu: Taramayı iki ağ ayrı ayrı öğrenir, daha çok uçuş isteyebilir. Ortak ağ sonraki ablasyondur.
+
+### D-057 | 2027-01-02 | T10
+- Karar: Critic'in girdisi
+- Kullanıcının seçimi: Merkezi state'in tamamı (iki gözlem, tam harita, zaman) ve aynı gövdeli MLP; iki drone için tek critic
+- Alternatif: Haritanın 6 × 8 blok özeti (girdi 2745, 368.129 parametre, yaklaşık 7 kat hızlı; önerilen buydu)
+- Gerekçe: Haritadan bilgi atılmaz.
+- Etkilenen config/dosya: `src/agriswarm/policies/networks.py` (`critic_input`, `Critic`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Deney gridinde 26.457 girdi ve 3.403.265 parametre. Critic bir tarla ölçüsüne bağlıdır: küçük gridde eğitilen critic büyükte kullanılamaz, actor kullanılabilir. T12'de yavaş kalır veya az uçuşu ezberlerse özet yeniden sorulur.

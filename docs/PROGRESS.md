@@ -293,3 +293,17 @@
 - Açık sorunlar: (1) Yardımın ortalamada kazandırdığı kanıtlanmadı. (2) T09'a üstünlük büyük ölçüde tek tarladan gelir (seed 110138: A 106 hücre inceledi, 94 olay hücresinin 72'si taranmadı); olaylı tarlalarda ortanca fark +3. (3) Küçük grid yardımı öğretmeye uygun görünmüyor; T12'de sorulur.
 - Sıradaki görev: T10 — Actor/critic ağları
 - Kullanıcı onayı: Onaylandı (2026-12-30), commit + push
+
+## T10 — Actor/critic ağları ve model sözleşmesi
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-055 (MLP, 2 × 128), D-056 (ayrı actor'lar), D-057 (critic'te tam harita)
+- Değiştirilen dosyalar: `src/agriswarm/policies/networks.py` (yeni), `tests/test_networks.py` (yeni), `scripts/show_networks.py` (yeni), belgeler
+- Çalıştırılan komutlar: `.venv/Scripts/python.exe -m pytest <dosya>` (paralel); `scripts/show_networks.py --config configs/experiment.yaml --seed 110001 --step 100`
+- Test sonucu (gerçek): 403 passed (17 yeni)
+- Ağlar (experiment): actor 1228 → 128 → 128 → 8, her biri 174.856 parametre; critic 26.457 → 128 → 128 → 1, 3.403.265 parametre.
+- Hız (rastgele girdi, 6 iş parçacığı, 1138 kayıtla bir ileri + geri geçiş): actor 17 ms, critic 223 ms.
+- Bilgi sınırı testle doğrulandı: gizli harita değişince hiçbir girdi değişmez; B'nin bildirilmemiş ölçümü A'nın girdisini değiştirmez; critic olmadan tam uçuş yapılır.
+- Eğitimsiz davranış (seed 110001, tek uçuş): açık eylemlerin olasılığı eşite yakındır; actor'lar tarlanın %13,0'ını taradı (rastgele politika %15,6, şerit %100).
+- Açık sorunlar: (1) Ağlar eğitilmedi; hiçbir öğrenme sonucu yoktur. (2) Kalan ödül yüzlerle ölçülür (aynı tarlada beklenen değer kuralıyla 780, 304, −60), eğitimsiz critic'in çıktısı 1'in altındadır; ölçekleme T11'de sorulur. (3) Tek seçenekli adımlar actor'a gradient vermez; T11'de ortalamaya da katılmamalıdır. (4) Critic tarla ölçüsüne bağlıdır; T12'nin grid kararını etkiler.
+- Sıradaki görev: T11 — Rollout buffer, GAE ve PPO
+- Kullanıcı onayı: Onaylandı (2027-01-02), commit + push
