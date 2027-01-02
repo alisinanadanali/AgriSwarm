@@ -457,3 +457,35 @@
 - Gerekçe: Haritadan bilgi atılmaz.
 - Etkilenen config/dosya: `src/agriswarm/policies/networks.py` (`critic_input`, `Critic`)
 - Geçerlilik / yeniden gözden geçirme koşulu: Deney gridinde 26.457 girdi ve 3.403.265 parametre. Critic bir tarla ölçüsüne bağlıdır: küçük gridde eğitilen critic büyükte kullanılamaz, actor kullanılabilir. T12'de yavaş kalır veya az uçuşu ezberlerse özet yeniden sorulur.
+
+### D-058 | 2027-01-02 | T11
+- Karar: Geleceğin ağırlığı (`gamma`, `lambda`)
+- Kullanıcının seçimi: `gamma = 1`, `lambda = 0,95`
+- Alternatif: `gamma = 0,999` veya `0,99`
+- Gerekçe: Öğrenilen hedef, ölçülen toplam ödülle aynı olur. Deney gridinde uçuş 1138 adımdır; uçuş sonu cezasının ilk adımdan görünen payı 0,999'da %32, 0,99'da %0,00'dır. Batarya uçuşu hep bitirir, toplam sonludur.
+- Etkilenen config/dosya: `src/agriswarm/policies/ppo.py` (`gae`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Uzak sonuçları critic'in öğrenmesi gerekir; öğrenemezse T12'de yeniden sorulur.
+
+### D-059 | 2027-01-02 | T11
+- Karar: Bir güncellemenin verisi
+- Kullanıcının seçimi: Tam uçuşlar; debug'da 16, deneyde 8
+- Alternatif: Sabit 2048 adım (deneyde iki uçuştan az, uçuş ortadan bölünür)
+- Gerekçe: Tarlalar çok farklıdır: 5 deney tarlasında şerit politikası 68 ile 1730 arasında ödül aldı.
+- Etkilenen config/dosya: `src/agriswarm/policies/rollout.py`, `configs/*.yaml` (`ppo.flights`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Deneyde 8 uçuşun critic girdisi yaklaşık 0,9 GB tutar (hesap). T12'de grid seçilince sayı yeniden bakılır.
+
+### D-060 | 2027-01-02 | T11
+- Karar: Critic hedefinin ölçeği
+- Kullanıcının seçimi: Hareketli ortalama ve standart sapmayla ölçekleme; GAE'den önce gerçek birime geri çevrilir
+- Alternatif: Sabit sayıya bölme; ölçekleme yok
+- Gerekçe: Hedef yüzlerle ölçülür, eğitimsiz critic'in çıktısı 1'in altındadır. İki gridde elle ayar istemez.
+- Etkilenen config/dosya: `src/agriswarm/policies/ppo.py` (`TargetScale`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Ortamın ödülü değişmez. **Uygulama seçimi:** ölçekte eski güncellemelerin payı 0,9'dur (yaklaşık son 10 güncelleme); ölçek değişince critic'in son katmanı ayrıca düzeltilmez.
+
+### D-061 | 2027-01-02 | T11
+- Karar: PPO başlangıç ayarları
+- Kullanıcının seçimi: clip 0,2; entropy 0,01; Adam, öğrenme hızı 0,0005; 5 tur × 4 parça; gradient sınırı 0,5. A, B ve critic için ayrı optimizer
+- Alternatif: Sorulmadı; yaygın başlangıç değerleri paket olarak onaylandı
+- Gerekçe: Ağlar ve optimizer'lar ayrı olduğundan value loss ağırlığı gerekmez. İnmiş drone'un seçeneksiz adımları actor güncellemesine ve avantaj ortalamasına girmez (D-026).
+- Etkilenen config/dosya: `src/agriswarm/policies/ppo.py` (`PPOConfig`, `Learner`), `configs/*.yaml` (`ppo`)
+- Geçerlilik / yeniden gözden geçirme koşulu: Değerler bu problemde henüz ayarlanmadı. **Uygulama seçimi:** avantaj, her actor için yalnız seçenekli adımlar üzerinden ortalama 0, sapma 1 olacak biçimde normalize edilir.

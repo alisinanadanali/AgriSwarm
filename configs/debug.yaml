@@ -74,3 +74,14 @@ reward:                      # karar maliyeti ve takım ödülü (T06, T08c)
   event_weight: 60           # gerçek olay hücresinde info_weight'in katı (D-049)
   unscanned_cost: 0.05       # c_u: uçuş sonunda taranmamış hücre başına (D-048)
   max_skips: 5               # ceza üst üste atlanan uçuş sayısıyla çarpılır, en fazla bu kadar
+
+ppo:                         # öğrenme (T11); başlangıç değerleri, bu problemde henüz ayarlanmadı (D-061)
+  gamma: 1.0                 # öğrenilen hedef, ölçülen toplam ödülle aynı (D-058)
+  lambda: 0.95               # GAE: 1'e yakın gerçekleşen ödüle, 0'a yakın critic'e dayanır
+  flights: 16                # bir güncellemedeki tam uçuş (D-059)
+  clip: 0.2
+  entropy: 0.01
+  learning_rate: 0.0005      # Adam; A, B ve critic için ayrı
+  epochs: 5
+  minibatches: 4
+  max_grad_norm: 0.5

@@ -307,3 +307,16 @@
 - Açık sorunlar: (1) Ağlar eğitilmedi; hiçbir öğrenme sonucu yoktur. (2) Kalan ödül yüzlerle ölçülür (aynı tarlada beklenen değer kuralıyla 780, 304, −60), eğitimsiz critic'in çıktısı 1'in altındadır; ölçekleme T11'de sorulur. (3) Tek seçenekli adımlar actor'a gradient vermez; T11'de ortalamaya da katılmamalıdır. (4) Critic tarla ölçüsüne bağlıdır; T12'nin grid kararını etkiler.
 - Sıradaki görev: T11 — Rollout buffer, GAE ve PPO
 - Kullanıcı onayı: Onaylandı (2027-01-02), commit + push
+
+## T11 — Rollout buffer, GAE ve PPO
+- Durum: Tamamlandı
+- Onaylanan parametreler: D-058 (`gamma`, `lambda`), D-059 (tam uçuşlar), D-060 (critic hedefinin ölçeği), D-061 (PPO ayarları)
+- Değiştirilen dosyalar: `src/agriswarm/policies/ppo.py`, `src/agriswarm/policies/rollout.py`, `tests/test_ppo.py`, `tests/test_rollout.py`, `scripts/show_ppo.py` (yeni); `configs/*.yaml` (`ppo`), belgeler
+- Çalıştırılan komutlar: `.venv/Scripts/python.exe -m pytest <dosya>` (paralel); `scripts/show_ppo.py --config configs/debug.yaml`
+- Test sonucu (gerçek): 437 passed (34 yeni)
+- Yapay örnekte (tek gözlem, üç eylem, biri ödüllü) ödüllü eylemin olasılığı 15 güncellemede 1/3'ten 0,8'in üstüne çıktı. Tarlada öğrenme ölçülmedi.
+- Ölçüm: debug'da 16 uçuş (858 adım) 6,2 sn, güncelleme 0,7 sn. Deneyde bir uçuş 18,7 sn (testlerle aynı anda); 8 uçuşluk güncelleme 13,6 sn (aynı uçuşun 8 kopyasıyla), critic girdisi uçuş başına 120 MB.
+- Seçenekli adımların payı (eğitimsiz ağlar, debug 16 uçuş): A %89, B %68.
+- Açık sorunlar: (1) Ağlar hâlâ eğitilmedi. (2) Uçuş başında, ölçüm yokken tarlalar critic'e de aynı görünür; ilk adımların avantajı gürültülüdür. (3) A'nın otomatik çağrı kuralı eğitim için seçilmedi; T12'de sorulur. (4) Kayıt `reward.shared: true` ister; genel toplamlı kontrol bu kodla eğitilemez.
+- Sıradaki görev: T12 — Training loop ve ilk smoke run
+- Kullanıcı onayı: Onaylandı (2027-01-02), commit + push

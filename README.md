@@ -7,7 +7,7 @@ adaptif tarama kararlarını öğrenmesini ortak çıkarlı bir takım problemi 
 (CTDE, MAPPO) projesi. Yol haritası 0.4 ile genel toplamlı oyundan ortak ödüle geçildi;
 taranmamış yer cezası ve gerçek olay hücresi ağırlığı eklendi (T08c).
 
-> **Durum:** T10 — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, yalnız B'de inceleme sensörü, PettingZoo ortamı, ortak takım ödülü, öğrenmesiz üç baseline, kayıttan oynayan HTML replay ve eğitilmemiş actor/critic ağları. Henüz eğitim kodu veya öğrenmiş politika yoktur;
+> **Durum:** T11 — sentetik tarla, sensör, belief haritası, geçmişten başlangıç tahmini, sürpriz/değişim modeli, drone hareketi, uçuştan uçuşa ilerleyen tarla, yerel gözlem, yardım çağrısı, yalnız B'de inceleme sensörü, PettingZoo ortamı, ortak takım ödülü, öğrenmesiz üç baseline, kayıttan oynayan HTML replay, actor/critic ağları ve tek bir PPO güncellemesi. Henüz eğitim döngüsü veya öğrenmiş politika yoktur;
 > herhangi bir sonuç iddiası bulunmaz. Ortam ve sensörler sentetiktir.
 
 Plan ve çalışma protokolü: [`AgriSwarm_PROJECT_ROADMAP.md`](AgriSwarm_PROJECT_ROADMAP.md) ·
@@ -119,5 +119,13 @@ Senaryo elle yazılmıştır, politika değildir. Kaydedilmiş uçuştan HTML'i 
 ```powershell
 .venv\Scripts\python.exe scripts\show_networks.py --config configs\experiment.yaml --seed 110001 --step 100
 ```
+
+## Uçuş kaydı ve tek bir PPO güncellemesi (T11)
+
+```powershell
+.venv\Scripts\python.exe scripts\show_ppo.py --config configs\debug.yaml --seed 120000
+```
+
+Tek güncelleme öğrenme kanıtı değildir; eğitim döngüsü T12'dedir.
 
 Diğer komutlar (`evaluate`, `train`) ilgili görevlerde uygulanıp doğrulandıkça buraya eklenecek.

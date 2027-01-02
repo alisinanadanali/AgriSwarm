@@ -105,7 +105,7 @@ Durum sütunu: **Onaylı** = karar günlüğünde ve uygulanmış; **Kısmen** =
 | Olay tanımı | `\|s_d − s_(d−1)\| > 0,2`, iki yönde; etiket ödülde ve değerlendirmede, aktör görmez | Onaylı (D-029, D-030, D-032) | T06 |
 | Ödül | Tam ortak: gerçek hata maliyetindeki azalma + belirsizlik azalması (gerçek olay hücrelerinde daha ağır) − taranmamış hücre cezası − enerji | Onaylı (D-044, D-048, D-049) | T08c |
 | Eylem kısıtları | Erken dönüş, isteğe bağlı bekleme ve taranmış yere tekrar Survey kapalı | Onaylı (D-034–D-036); dönüş koşulu bütün tarlaya genişler (D-042) | T06/T07/T08b |
-| Öğrenme | Ayrı actor, merkezi critic ve tek ortak getiri ile PPO (MAPPO) | Kısmen: ağlar onaylı (D-055–D-057), PPO ayarları açık | T10/T11 |
+| Öğrenme | Ayrı actor, merkezi critic ve tek ortak getiri ile PPO (MAPPO) | Onaylı: ağlar D-055–D-057, PPO ayarları D-058–D-061 | T10/T11 |
 | Görselleştirme | Kayıttan oynayan tek HTML replay; gizli bilgi ayrı ve başta kapalı panelde; dashboard sonra | Onaylı (D-039–D-041); dashboard açık | T08/T16 |
 
 Bir değer onaylandığında `configs/` içindeki yapılandırmaya ve karar günlüğüne yazılır. Testlerde küçük grid ve kısa görev; araştırma çalıştırmalarında ayrı konfigürasyon kullanılır. Gerçek uçuş menzili ya da tarama hassasiyeti iddiası yoktur.
@@ -406,14 +406,15 @@ z = \frac{y - H\mu}{\sqrt{H P H^\top + R}}
 - **Doğrula:** Batch/tensor boyutu, maskelenmiş olasılık, mesaj yokken girdinin tanımlı kalması, value çıktısı, finite değer/gradient; execution sadece actor ile çalışır.
 - **İnceleme:** Ağ şeması, parametre sayısı ve tek forward-pass çıktısı.
 
-#### [ ] T11 — Rollout buffer, GAE ve PPO
+#### [x] T11 — Rollout buffer, GAE ve PPO
+- **Kararlar:** D-058 (`gamma` 1, `lambda` 0,95), D-059 (tam uçuşlar: 16 / 8), D-060 (ölçekli critic hedefi), D-061 (PPO ayarları).
 - **Sor:** GAE (`gamma`, `lambda`), rollout uzunluğu, clipping, entropy ve value loss ağırlıkları için başlangıç değerleri? Critic'in hedefi ölçeklensin mi? (T10: kalan ödül yüzlerle ölçülüyor.)
 - **Kod:** Etmen kimliği korunarak observation/action/reward/log-prob/value/eylem maskesi/mesaj maskesi/done sakla. Ortak ödülden GAE ve PPO policy + value update yaz.
 - **Doğrula:** Küçük elle hesaplanmış return/GAE örneği (ortak getiri; inmiş drone'un seçeneksiz adımları dahil); gerçek terminal ile time-limit truncation bootstrap ayrımı; clipped objective; log-prob oranı ve gradient testleri; maskeler rollout ve update'te tutarlı.
 - **İnceleme:** Merkezileştirilmiş critic ile yerel actor güncellemesini ve tensor akışını formüllerle açıkla.
 
 #### [ ] T12 — Training loop ve ilk smoke run
-- **Sor:** Eğitim hangi gridde? (T09b: 16 × 12'de yardımın ölçülebilir katkısı yok. D-057: critic bir gridden diğerine taşınamaz.) Kısa CPU smoke eğitim bütçesi ve checkpoint sıklığı? Loglama yöntemi?
+- **Sor:** Eğitimde A'nın otomatik çağrı kuralı hangisi olsun? (T11: kayıt, kuralı dışarıdan alır.) Eğitim hangi gridde? (T09b: 16 × 12'de yardımın ölçülebilir katkısı yok. D-057: critic bir gridden diğerine taşınamaz.) Kısa CPU smoke eğitim bütçesi ve checkpoint sıklığı? Loglama yöntemi?
 - **Kod:** Seed, config, rollout, optimizer, checkpoint ve log döngüsü; her agent'ın ödül bileşenleri ile çağrı/karar olayları ayrı kaydedilir.
 - **Doğrula:** Birkaç kısa rollout/update tamamlanır; loss/gradient finite; checkpoint yükleme ve actor-only replay çalışır. Uzun eğitime geçilmez.
 - **İnceleme:** Gerçek smoke run logları ve ölçülen adım/saniye (T14 bütçesinin girdisi). Birkaç update'in başarısını öğrenme kanıtı olarak sunma.
@@ -608,7 +609,7 @@ T00'ın üç başlangıç kararı (teknoloji, ortam, isim) D-001, D-002 ve D-003
 
 T02a kararları D-008–D-010, T02b kararları D-011–D-013 ile kapandı.
 
-T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041, 0.4 revizyonu D-042–D-044, T08b kararları D-045–D-046, T08c kararları D-047–D-050, T09 kararları D-051–D-053, T09b kararı D-054, T10 kararları D-055–D-057 ile kapandı. İlk eksik görev **T11**'dir; yalnız §4'teki T11 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
+T02c kararları D-014–D-016, T03a kararları D-017–D-020, T03b kararları D-021–D-022, T04 kararları D-023–D-025, T05 kararları D-026–D-028, T06 kararları D-029–D-034, T07 kararları D-035–D-038, T08 kararları D-039–D-041, 0.4 revizyonu D-042–D-044, T08b kararları D-045–D-046, T08c kararları D-047–D-050, T09 kararları D-051–D-053, T09b kararı D-054, T10 kararları D-055–D-057, T11 kararları D-058–D-061 ile kapandı. İlk eksik görev **T12**'dir; yalnız §4'teki T12 kararları sorulur ve **beklenir**. Tüm parametreler tek turda toplanmaz.
 
 ---
 
